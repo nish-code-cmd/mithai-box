@@ -251,4 +251,5 @@ Official brand assets located in `/public/images/editorial/`:
 ## ⚖️ License & Proprietary Notice
 
 Copyright © 1984–2026 **Mithai Box Wala** / **Ajay Packers**. All rights reserved.  
-Proprietary software developed exclusively for Mithai Box Wala wholesale and retail operations.
+Proprietary software developed exclusively for Mithai Box Wala wholesale and retail operations. 
+
