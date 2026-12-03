@@ -5,8 +5,11 @@
  */
 import { Client } from 'pg';
 
-const connectionString = process.env.DIRECT_URL ||
-  'postgresql://postgres.sbcjklefqqlhodqragum:GjRX%23gN5en84xDh@aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres';
+const connectionString = process.env.DIRECT_URL;
+if (!connectionString) {
+  console.error('Set DIRECT_URL (your Supabase database connection string) in .env.local first. Never hard-code it.');
+  process.exit(1);
+}
 
 async function main() {
   const client = new Client({ connectionString });
@@ -43,16 +46,12 @@ async function main() {
         ON public.profiles FOR UPDATE
         USING (auth.uid() = id);
 
+      -- Uses the SECURITY DEFINER helper public.is_admin() (see supabase/migrations). A subquery on profiles here
+      -- would recurse forever ("infinite recursion detected in policy for relation profiles").
       DROP POLICY IF EXISTS "Admins can view all profiles" ON public.profiles;
       CREATE POLICY "Admins can view all profiles"
         ON public.profiles FOR SELECT
-        USING (
-          EXISTS (
-            SELECT 1 FROM public.profiles p
-            WHERE p.id = auth.uid()
-            AND p.role IN ('admin', 'superadmin')
-          )
-        );
+        USING (public.is_admin());
 
       -- ==========================================
       -- PRODUCTS — public read, admin write
