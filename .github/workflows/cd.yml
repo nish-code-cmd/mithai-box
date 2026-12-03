@@ -6,7 +6,20 @@ name: CD
 # repository secret VERCEL_AUTOMATION_BYPASS_SECRET (Vercel -> Project -> Settings -> Deployment Protection).
 
 on:
+  # Vercel reports a finished deployment (preview or production)
   deployment_status:
+  # Vercel's repository_dispatch events (if enabled in the Vercel project)
+  repository_dispatch:
+    types: [vercel.deployment.success]
+  # Fallback: every push to main tests production after giving Vercel time to deploy
+  push:
+    branches: [main]
+  # Manual run from the Actions tab
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site URL to test
+        default: https://mithai-box.vercel.app
 
 permissions:
   contents: read
@@ -14,13 +27,17 @@ permissions:
 jobs:
   smoke-test:
     name: Smoke test live deployment
-    if: github.event.deployment_status.state == 'success'
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Wait for Vercel to finish deploying
+        if: github.event_name == 'push'
+        run: sleep 150
+
       - name: Check key pages and health endpoint
         env:
-          BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url || github.event.inputs.url || vars.PRODUCTION_URL || 'https://mithai-box.vercel.app' }}
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           ENVIRONMENT: ${{ github.event.deployment_status.environment }}
         run: |
