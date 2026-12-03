@@ -8,7 +8,7 @@
 **"The Perfection of Your Sweets, Paired with Our Ultimate Packaging."**
 
 [![CI Status](https://github.com/nish-code-cmd/mithai-box/actions/workflows/ci.yml/badge.svg)](https://github.com/nish-code-cmd/mithai-box/actions)
-[![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?style=flat&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.0-black?style=flat&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Database-Supabase_PostgreSQL-3ECF8E?style=flat&logo=supabase)](https://supabase.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind_CSS_4-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
@@ -16,7 +16,7 @@
 
 A full-stack, enterprise-grade e-commerce storefront, wholesale quotation CRM, and Super Administrator system engineered for **Mithai Box Wala** — backed by **Ajay Packers** with 40 years of packaging manufacturing heritage in Mirzapur, Uttar Pradesh.
 
-[Official Reference Website](https://www.mithaiboxes.com/) · [Explore Catalog](http://localhost:3000/products) · [Admin Portal](http://localhost:3000/admin/login)
+[Official Reference Website](https://mithaiboxwala.com/) · [Explore Catalog](http://localhost:3000/products) · [Admin Portal](http://localhost:3000/admin/login)
 
 ---
 
@@ -65,7 +65,7 @@ A full-stack, enterprise-grade e-commerce storefront, wholesale quotation CRM, a
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Framework** | Next.js 16.4.6 (App Router, Server Components & Route Handlers) |
+| **Framework** | Next.js 16.5.0 (App Router, Server Components & Route Handlers) |
 | **Language** | TypeScript 6 (strict) |
 | **Styling** | Tailwind CSS 4 with custom CSS design tokens & keyframes |
 | **Database** | Supabase PostgreSQL (11 Relational Tables with RLS & Triggers) |

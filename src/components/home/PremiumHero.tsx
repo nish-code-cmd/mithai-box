@@ -16,7 +16,7 @@ export function PremiumHero() {
         <div className="premium-hero__copy">
           <p className="premium-hero__eyebrow hero-in" style={d(50)}>
             <Sparkles size={14} aria-hidden="true" />
-            Ajay Packers, Mirzapur <span aria-hidden="true">/</span> Est. 1984
+            Ajay Packers, Mirzapur <span aria-hidden="true">/</span> 40+ years
           </p>
 
           <h1 className="hero-in" style={d(120)}>{COPY.heroHeadline}</h1>

@@ -1,6 +1,6 @@
 import { BUSINESS } from '@/lib/constants';
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.mithaiboxes.com').replace(/\/$/, '');
+export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://mithaiboxwala.com').replace(/\/$/, '');
 
 export function absoluteUrl(path: string): string {
   if (/^https?:\/\//.test(path)) return path;
@@ -19,7 +19,7 @@ export function organizationJsonLd() {
       url: SITE_URL,
       email: BUSINESS.email,
       logo: absoluteUrl('/images/brand/logo-badge.webp'),
-      foundingDate: '1984',
+      telephone: BUSINESS.phones[0].tel,
       taxID: BUSINESS.gstin,
     },
     {
@@ -29,6 +29,7 @@ export function organizationJsonLd() {
       name: `${BUSINESS.brand} by ${BUSINESS.manufacturer}`,
       url: SITE_URL,
       email: BUSINESS.email,
+      telephone: BUSINESS.phones.map((p) => p.tel),
       address: {
         '@type': 'PostalAddress',
         addressLocality: BUSINESS.address.city,

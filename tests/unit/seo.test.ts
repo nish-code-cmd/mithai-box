@@ -19,9 +19,10 @@ describe('seo helpers', () => {
     const b = breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Products', path: '/products' }]) as any;
     expect(b.itemListElement.map((i: any) => i.position)).toEqual([1, 2]);
   });
-  it('organization data contains only stored facts (no phone / rating)', () => {
+  it('organization data contains only stored facts (real phones, no invented rating)', () => {
     const json = JSON.stringify(organizationJsonLd());
-    expect(json).not.toMatch(/telephone|aggregateRating|ratingValue/);
+    expect(json).not.toMatch(/aggregateRating|ratingValue/);
+    expect(json).toContain('+919335744055');
     expect(json).toContain('Organization');
     expect(json).toContain('WebSite');
   });

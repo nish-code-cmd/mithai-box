@@ -17,7 +17,7 @@ const contentSecurityPolicy = [
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://api.razorpay.com https://checkout.razorpay.com${isProd ? '' : ' ws://localhost:* http://localhost:*'}`,
-  "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+  "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.google.com",
   ...(isHttps ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
 

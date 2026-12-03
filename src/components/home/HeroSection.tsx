@@ -22,7 +22,7 @@ const SLIDES: Slide[] = [
     key: 'signature',
     image: '/images/slides/signature.webp',
     position: '70% 50%',
-    eyebrow: '40 Years of Packaging Craftsmanship · Est. 1984',
+    eyebrow: '40 Years of Packaging Craftsmanship',
     title: <>Every Sweet Deserves a <span className="hero-shine-text bg-[linear-gradient(110deg,#FAF7EF_10%,#E3C88F_35%,#C6A46A_55%,#FAF7EF_80%)] bg-clip-text text-transparent">Beautiful Beginning.</span></>,
     text: `${COPY.heroSubtext} Handcrafted rigid mithai boxes, dry fruit hampers and custom branded packaging, directly from Ajay Packers, Mirzapur.`,
     cta: { label: COPY.heroPrimaryBtn, href: '/products' },

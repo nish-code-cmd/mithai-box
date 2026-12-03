@@ -1,3 +1,4 @@
+import { sendNewsletterWelcomeEmail, sendSafely } from '@/lib/email';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -16,11 +17,15 @@ export async function POST(request: NextRequest) {
     const rl = await consumePersistentRateLimit({ namespace: 'newsletter', identifier: getClientIp(request), limit: 6, windowMs: 60 * 60 * 1000 });
     if (!rl.allowed) return NextResponse.json({ success: false, error: 'Too many attempts. Please try again later.' }, { status: 429 });
 
-    const { error } = await getAdminClient().from('newsletter_subscribers').upsert({ email: parsed.data.email }, { onConflict: 'email', ignoreDuplicates: true });
+    const adminDb = getAdminClient();
+    const { data: existing } = await adminDb.from('newsletter_subscribers').select('email').eq('email', parsed.data.email).maybeSingle();
+    const { error } = await adminDb.from('newsletter_subscribers').upsert({ email: parsed.data.email }, { onConflict: 'email', ignoreDuplicates: true });
     if (error) {
       console.error('[Newsletter]', error.message);
       return NextResponse.json({ success: false, error: 'Could not subscribe right now.' }, { status: 500 });
     }
+    // Only a brand-new address gets the welcome mail, so the form cannot be used to spam someone else.
+    if (!existing) await sendSafely('newsletter-welcome', () => sendNewsletterWelcomeEmail(parsed.data.email));
     return NextResponse.json({ success: true, message: 'Thank you for subscribing to Mithai Box Wala updates!' });
   } catch (err) {
     console.error('[Newsletter]', err);

@@ -9,7 +9,7 @@ const PILLARS = [
   {
     icon: Award,
     title: '40 Years Heritage',
-    description: `Manufactured by Ajay Packers in Mirzapur since 1984. Four decades of trusted box crafting expertise for premier sweet shops across India.`,
+    description: `Manufactured by Ajay Packers in Mirzapur for over 40 years. Four decades of trusted box crafting expertise for premier sweet shops across India.`,
   },
   {
     icon: ShieldCheck,

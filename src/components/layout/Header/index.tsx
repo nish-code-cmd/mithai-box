@@ -141,7 +141,7 @@ export function Header() {
             <img src="/images/brand/logo-mark.webp" alt="" width={44} height={44} className="h-9 w-9 shrink-0 object-contain min-[400px]:h-10 min-[400px]:w-10 md:h-11 md:w-11" />
             <span className="leading-tight">
               <span className="block font-display text-[17px] font-bold tracking-tight text-[#681B2D] min-[400px]:text-[19px] md:text-[21px]">{BUSINESS.brand}</span>
-              <span className="hidden whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9A7A45] min-[400px]:block">by Ajay Packers · Est. 1984</span>
+              <span className="hidden whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9A7A45] min-[400px]:block">by Ajay Packers · 40+ years</span>
             </span>
           </Link>
 

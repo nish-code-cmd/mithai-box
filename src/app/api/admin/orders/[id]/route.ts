@@ -4,6 +4,7 @@ import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isValidOrderStatusTransition, ORDER_STATUSES } from '@/lib/pricing';
 import { fail, ok } from '@/lib/api';
+import { sendDispatchNotificationEmail, sendSafely } from '@/lib/email';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -79,6 +80,12 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
     const { data: order, error } = await admin.from('orders').update(update).eq('id', id).select().single();
     if (error || !order) return fail('Order update failed', 400);
+    if (input.status === 'shipped' && current.status !== 'shipped' && order.user_id) {
+      const { data: profile } = await admin.from('profiles').select('email, name').eq('id', order.user_id).maybeSingle();
+      if (profile?.email) {
+        await sendSafely('dispatch', () => sendDispatchNotificationEmail(profile.email, { customerName: profile.name || 'Customer', orderNumber: order.order_number, courier: order.courier_name, trackingNumber: order.tracking_number, trackingUrl: order.tracking_url || undefined }));
+      }
+    }
     return ok(order);
   } catch (err) {
     console.error('[Admin Order PUT]', err);

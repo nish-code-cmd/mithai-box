@@ -8,7 +8,11 @@ export const BUSINESS = {
   manufacturer: 'Ajay Packers',
   gstin: '09AMJPK3071C3Z6',
   email: 'mithaiboxwala@gmail.com',
-  website: 'www.mithaiboxes.com',
+  website: 'mithaiboxwala.com',
+  phones: [
+    { display: '+91 93357 44055', tel: '+919335744055', wa: '919335744055' },
+    { display: '+91 95191 51133', tel: '+919519151133', wa: '919519151133' },
+  ],
   address: {
     line1: 'Mirzapur',
     city: 'Mirzapur',

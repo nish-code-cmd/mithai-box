@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Mail, Clock, FileText, ArrowRight, Loader2, CheckCircle2, AlertCircle, Factory, ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
+import { MapPin, Mail, Phone, Clock, FileText, ArrowRight, Loader2, CheckCircle2, AlertCircle, Factory, ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
 
 const FOOTER_LINKS = {
@@ -85,12 +85,13 @@ export function Footer() {
             <img src="/images/brand/logo-badge.webp" alt="" width={52} height={52} className="h-13 w-13 rounded-xl border border-[#C6A46A]/40 object-contain" />
             <span>
               <span className="block font-display text-xl font-bold text-white">{BUSINESS.brand}</span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by {BUSINESS.manufacturer} · Est. 1984</span>
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by {BUSINESS.manufacturer} · 40+ years</span>
             </span>
           </Link>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">{BUSINESS.tagline}</p>
           <address className="mt-6 space-y-3 text-sm not-italic text-white/70">
             <p className="flex items-start gap-3"><MapPin size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.address.full}</p>
+            <p className="flex items-start gap-3"><Phone size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><span>{BUSINESS.phones.map((p, i) => (<span key={p.tel}>{i > 0 && ', '}<a href={`tel:${p.tel}`} className="transition hover:text-white">{p.display}</a></span>))}</span></p>
             <p className="flex items-start gap-3"><Mail size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><a href={`mailto:${BUSINESS.email}`} className="transition hover:text-white">{BUSINESS.email}</a></p>
             <p className="flex items-start gap-3"><Clock size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.officeHours}</p>
             <p className="flex items-start gap-3"><FileText size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />GSTIN: {BUSINESS.gstin}</p>

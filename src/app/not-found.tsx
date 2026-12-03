@@ -154,7 +154,7 @@ export default function NotFound() {
             fontWeight: 500,
           }}
         >
-          {BUSINESS.brand} · by {BUSINESS.manufacturer} · Mirzapur (Est. 1984)
+          {BUSINESS.brand} · by {BUSINESS.manufacturer} · Mirzapur (40+ years)
         </div>
       </div>
     </div>

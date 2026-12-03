@@ -1,3 +1,4 @@
+import { sendSafely, sendWelcomeEmail } from '@/lib/email';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Could not finish creating your account. Please try again.', ...devDetail(`${profileError.message} — run the SQL migrations (see pnpm run diagnose)`) }, { status: 500 });
     }
 
+    await sendSafely('welcome', () => sendWelcomeEmail(email, name));
     return NextResponse.json({ success: true, message: 'Account created successfully', user: { id: user.id, email, name } });
   } catch (err) {
     console.error('[Register] unexpected', err);

@@ -161,7 +161,7 @@ function AuthForm() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#4A1020] via-[#4A1020]/70 to-[#681B2D]/60" aria-hidden />
           <div className="relative">
             <p className="font-display text-3xl font-bold leading-tight">{BUSINESS.brand}</p>
-            <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by Ajay Packers · Est. 1984</p>
+            <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by Ajay Packers · 40+ years</p>
           </div>
           <div className="relative">
             <blockquote className="font-display text-2xl italic leading-snug">“{BUSINESS.tagline}”</blockquote>
