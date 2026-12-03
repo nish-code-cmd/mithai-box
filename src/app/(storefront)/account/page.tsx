@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getCustomerSession } from '@/lib/auth/session';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { Package, MapPin, Heart, LogOut, ChevronRight } from 'lucide-react';
+import { EditProfileForm } from '@/components/account/EditProfileForm';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export default async function AccountPage() {
   }
 
   const admin = getAdminClient();
-  const [ordersRes, addressesRes] = await Promise.all([
+  const [ordersRes, addressesRes, profileRes] = await Promise.all([
     admin
       .from('orders')
       .select('*, order_items(*)')
@@ -26,7 +27,9 @@ export default async function AccountPage() {
       .from('addresses')
       .select('id')
       .eq('user_id', session.user.id || session.user._id),
+    admin.from('profiles').select('name, phone, company, gstin').eq('id', session.user.id || session.user._id).maybeSingle(),
   ]);
+  const profile = profileRes.data;
 
   const orders = ordersRes.data || [];
   const addressCount = addressesRes.data?.length || 0;
@@ -57,6 +60,11 @@ export default async function AccountPage() {
             </button>
           </form>
         </div>
+
+        <EditProfileForm
+          email={session.user.email}
+          initial={{ name: profile?.name ?? session.user.name ?? '', phone: profile?.phone ?? '', company: profile?.company ?? '', gstin: profile?.gstin ?? '' }}
+        />
 
         {/* Quick Nav Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
@@ -128,7 +136,7 @@ export default async function AccountPage() {
                       Placed on {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </p>
                     <p className="text-xs text-stone-700 font-medium mt-1">
-                      {o.order_items?.length || 0} items • ₹{Number(o.total_amount).toLocaleString('en-IN')}
+                      {o.order_items?.length || 0} items • ₹{Number(o.grand_total).toLocaleString('en-IN')}
                     </p>
                   </div>
 

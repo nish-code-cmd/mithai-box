@@ -7,9 +7,20 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function updateSession(request: NextRequest) {
+  // Expose the path to server layouts (used by the admin layout's auth guard).
+  request.headers.set('x-pathname', request.nextUrl.pathname);
   let supabaseResponse = NextResponse.next({ request });
 
-  const supabase = createServerClient(
+  // Fail with a readable message (not an opaque 500 stack) when the deployment is missing its Supabase configuration.
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    console.error('[config] NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are not set.');
+    return new NextResponse('Service temporarily unavailable: the site is not fully configured yet.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '300' },
+    });
+  }
+
+  const supabase = createServerClient<any>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
@@ -45,13 +56,12 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Protect /admin/* routes — check profile role
-  if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
-    if (!user) {
-      const adminLoginUrl = new URL('/admin/login', request.url);
-      adminLoginUrl.searchParams.set('returnUrl', pathname);
-      return NextResponse.redirect(adminLoginUrl);
-    }
+  // Protect /admin/* pages — a signed admin cookie is required (verified fully in the admin layout and
+  // in every /api/admin handler). Customer Supabase sessions never grant admin access.
+  if (pathname.startsWith('/admin') && pathname !== '/admin/login' && !request.cookies.get('mb_admin_session')?.value) {
+    const adminLoginUrl = new URL('/admin/login', request.url);
+    adminLoginUrl.searchParams.set('returnUrl', pathname);
+    return NextResponse.redirect(adminLoginUrl);
   }
 
   // Prevent logged-in users from hitting auth pages

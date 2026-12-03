@@ -8,10 +8,9 @@
  *
  * Bypasses RLS — has full DB access
  */
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from './types';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-let _adminClient: ReturnType<typeof createClient<Database>> | null = null;
+let _adminClient: SupabaseClient<any> | null = null;
 
 export function getAdminClient() {
   if (!_adminClient) {
@@ -24,7 +23,7 @@ export function getAdminClient() {
       );
     }
 
-    _adminClient = createClient<Database>(url, key, {
+    _adminClient = createClient<any>(url, key, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,

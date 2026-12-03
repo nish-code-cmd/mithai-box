@@ -1,131 +1,147 @@
-import React from 'react';
-import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { getAdminSession } from '@/lib/auth/session';
-import { getAdminClient } from '@/lib/supabase/admin';
-import { Plus, Edit2, Trash2, GripVertical, Eye, EyeOff } from 'lucide-react';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Plus, Edit2, Trash2, Eye, EyeOff, X } from 'lucide-react';
+import ImageUploader from '@/components/admin/ImageUploader';
 
-export default async function AdminCategoriesPage() {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
+type Category = { id: string; name: string; slug: string; description: string | null; image_url: string | null; sort_order: number; is_active: boolean; product_count: number };
+const EMPTY = { name: '', slug: '', description: '', sort_order: '0', is_active: true, images: [] as string[] };
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+
+export default function AdminCategoriesPage() {
+  const [cats, setCats] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [form, setForm] = useState({ ...EMPTY });
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/admin/categories');
+      const d = await r.json();
+      setCats(d.categories ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  function openNew() { setEditing(null); setForm({ ...EMPTY }); setSlugTouched(false); setError(''); setOpen(true); }
+  function openEdit(c: Category) {
+    setEditing(c);
+    setForm({ name: c.name, slug: c.slug, description: c.description ?? '', sort_order: String(c.sort_order ?? 0), is_active: c.is_active !== false, images: c.image_url ? [c.image_url] : [] });
+    setSlugTouched(true); setError(''); setOpen(true);
   }
 
-  const adminClient = getAdminClient();
-
-  const [categoriesRes, productsCountRes] = await Promise.all([
-    adminClient
-      .from('categories')
-      .select('*')
-      .order('sort_order', { ascending: true }),
-    adminClient
-      .from('products')
-      .select('category_id', { count: 'exact', head: false }),
-  ]);
-
-  const categories = categoriesRes.data || [];
-
-  // Count products per category
-  const productCounts: Record<string, number> = {};
-  (productsCountRes.data || []).forEach((p: any) => {
-    if (p.category_id) {
-      productCounts[p.category_id] = (productCounts[p.category_id] || 0) + 1;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setError('');
+    try {
+      const r = await fetch(editing ? `/api/admin/categories/${editing.id}` : '/api/admin/categories', {
+        method: editing ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.name, slug: form.slug, description: form.description, sortOrder: form.sort_order, isActive: form.is_active, imageUrl: form.images[0] ?? '' }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Failed to save category');
+      setOpen(false);
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
     }
-  });
+  }
+
+  async function remove(c: Category) {
+    if (!window.confirm(`Delete “${c.name}”? Categories that still contain products are hidden instead.`)) return;
+    const r = await fetch(`/api/admin/categories/${c.id}`, { method: 'DELETE' });
+    const d = await r.json().catch(() => ({}));
+    setNotice(r.ok ? (d.message || 'Category deleted.') : d.error || 'Could not delete category');
+    load();
+  }
+
+  const input = 'mt-1 w-full rounded-lg border border-[#EDE4D6] bg-white px-3 py-2 text-xs focus:border-[#B8955A] focus:outline-none focus:ring-2 focus:ring-[#B8955A]/20';
 
   return (
-    <div className="p-6 sm:p-10 space-y-6 max-w-7xl mx-auto w-full">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-3xl font-bold text-[#24211F]">Category Management</h1>
-          <p className="text-xs text-stone-500 mt-1">Organise packaging categories, slugs, and display order</p>
+          <p className="mt-1 text-xs text-stone-500">Organise categories, images and storefront display order</p>
         </div>
-        <Link
-          href="/admin/categories/new"
-          className="bg-[#681C2D] hover:bg-[#8B2B3F] text-white px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors self-start"
-        >
-          <Plus size={16} /> Add Category
-        </Link>
+        <button onClick={openNew} className="inline-flex items-center gap-1.5 self-start rounded-lg bg-[#681C2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#8B2B3F]"><Plus size={16} /> Add Category</button>
       </div>
 
-      <div className="bg-white border border-[#EDE4D6] rounded-2xl shadow-sm overflow-hidden">
+      {notice && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{notice}</div>}
+
+      <div className="overflow-hidden rounded-2xl border border-[#EDE4D6] bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[640px] text-left text-xs">
             <thead>
-              <tr className="bg-[#FAF7F0] border-b border-[#EDE4D6] text-stone-600 font-semibold">
-                <th className="p-4 w-10">Order</th>
-                <th className="p-4">Category Name</th>
-                <th className="p-4">Slug</th>
-                <th className="p-4">Products</th>
-                <th className="p-4">Status</th>
-                <th className="p-4 text-right">Actions</th>
+              <tr className="border-b border-[#EDE4D6] bg-[#FAF7F0] font-semibold text-stone-600">
+                <th className="w-12 p-4">Order</th><th className="p-4">Category</th><th className="p-4">Slug</th><th className="p-4">Products</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDE4D6]">
-              {categories.map((cat: any) => (
-                <tr key={cat.id} className="hover:bg-[#FAF7F0] transition-colors">
-                  <td className="p-4 text-stone-400">
-                    <span className="font-mono font-bold">{cat.sort_order ?? '—'}</span>
-                  </td>
+              {cats.map((c) => (
+                <tr key={c.id} className="transition-colors hover:bg-[#FAF7F0]">
+                  <td className="p-4 font-mono font-bold text-stone-400">{c.sort_order ?? '—'}</td>
                   <td className="p-4">
-                    <div className="font-bold text-stone-900 flex items-center gap-2">
-                      {cat.image_url && (
-                        <img src={cat.image_url} alt={cat.name} className="w-8 h-8 rounded-lg object-cover border border-[#EDE4D6]" />
-                      )}
-                      {cat.name}
+                    <div className="flex items-center gap-2 font-bold text-stone-900">
+                      {c.image_url ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.image_url} alt="" className="h-9 w-9 rounded-lg border border-[#EDE4D6] object-cover" /> : <div className="h-9 w-9 rounded-lg border border-dashed border-[#EDE4D6] bg-[#FAF7F0]" />}
+                      {c.name}
                     </div>
-                    {cat.description && (
-                      <div className="text-stone-400 mt-0.5 line-clamp-1 max-w-[260px]">{cat.description}</div>
-                    )}
+                    {c.description && <div className="mt-0.5 line-clamp-1 max-w-[260px] text-stone-400">{c.description}</div>}
                   </td>
+                  <td className="p-4"><code className="rounded bg-stone-100 px-2 py-1 font-mono text-[11px] text-stone-600">{c.slug}</code></td>
+                  <td className="p-4"><span className="font-bold text-stone-700">{c.product_count}</span></td>
                   <td className="p-4">
-                    <code className="text-[11px] bg-stone-100 px-2 py-1 rounded font-mono text-stone-600">{cat.slug}</code>
-                  </td>
-                  <td className="p-4">
-                    <span className="font-bold text-stone-700">{productCounts[cat.id] ?? 0}</span>
-                    <span className="text-stone-400 ml-1">products</span>
-                  </td>
-                  <td className="p-4">
-                    {cat.is_active !== false ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-semibold">
-                        <Eye size={10} /> Active
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-stone-100 text-stone-500 rounded-full text-[10px] font-semibold">
-                        <EyeOff size={10} /> Hidden
-                      </span>
-                    )}
+                    {c.is_active ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Eye size={10} /> Active</span>
+                      : <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500"><EyeOff size={10} /> Hidden</span>}
                   </td>
                   <td className="p-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/admin/categories/${cat.id}/edit`}
-                        className="p-1.5 hover:bg-[#EDE4D6] rounded-lg transition-colors text-stone-600"
-                        title="Edit"
-                      >
-                        <Edit2 size={14} />
-                      </Link>
+                    <div className="flex items-center justify-end gap-1">
+                      <button onClick={() => openEdit(c)} aria-label={`Edit ${c.name}`} className="rounded-lg p-1.5 text-stone-600 hover:bg-[#EDE4D6]"><Edit2 size={14} /></button>
+                      <button onClick={() => remove(c)} aria-label={`Delete ${c.name}`} className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {categories.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="p-10 text-center text-stone-400">
-                    No categories yet. Add your first category to get started.
-                  </td>
-                </tr>
-              )}
+              {!loading && cats.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-stone-400">No categories yet. Add your first category to get started.</td></tr>}
+              {loading && <tr><td colSpan={6} className="p-10 text-center text-stone-400">Loading…</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800">
-        <strong>Tip:</strong> Categories are shown in ascending sort_order on the storefront. Update the sort_order in Supabase SQL editor or via the edit form to reorder them.
-      </div>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <form onSubmit={save} className="max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-bold text-[#24211F]">{editing ? 'Edit category' : 'New category'}</h2>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded p-1 text-stone-500 hover:bg-stone-100"><X size={18} /></button>
+            </div>
+            {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</div>}
+            <div className="grid grid-cols-2 gap-3 text-xs text-stone-700">
+              <label className="col-span-2">Name *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value, ...(slugTouched ? {} : { slug: slugify(e.target.value) }) })} className={input} /></label>
+              <label>Slug<input value={form.slug} onChange={(e) => { setSlugTouched(true); setForm({ ...form, slug: slugify(e.target.value) }); }} className={`${input} font-mono`} /></label>
+              <label>Display order<input type="number" min="0" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} className={input} /></label>
+              <label className="col-span-2">Description<textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={input} /></label>
+              <div className="col-span-2"><ImageUploader bucket="category-images" max={1} label="Category image" value={form.images} onChange={(u) => setForm((p) => ({ ...p, images: u }))} /></div>
+              <label className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Visible on storefront</label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-[#EDE4D6] px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-[#FAF7F0]">Cancel</button>
+              <button type="submit" disabled={saving} className="rounded-lg bg-[#681C2D] px-5 py-2 text-xs font-semibold text-white hover:bg-[#8B2B3F] disabled:opacity-60">{saving ? 'Saving…' : 'Save category'}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

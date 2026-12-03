@@ -8,7 +8,9 @@ import { createClient } from '@/lib/supabase/server';
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = searchParams.get('next') ?? '/account';
+  // Only same-site relative paths: blocks open redirects such as //evil.com, /\\evil.com or @evil.com.
+  const rawNext = searchParams.get('next') ?? '/account';
+  const next = /^\/(?![/\\])[A-Za-z0-9/_\-?=&%.]*$/.test(rawNext) ? rawNext : '/account';
 
   if (code) {
     const supabase = await createClient();

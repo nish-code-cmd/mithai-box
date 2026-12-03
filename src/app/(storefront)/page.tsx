@@ -14,7 +14,8 @@ import { WhyChooseUs } from '@/components/home/WhyChooseUs';
 import { CelebrationCallout } from '@/components/home/CelebrationCallout';
 
 export const metadata: Metadata = {
-  title: `${BUSINESS.brand} — Premium Mithai & Sweet Box Packaging | Ajay Packers`,
+  alternates: { canonical: '/' },
+  title: { absolute: `${BUSINESS.brand} — Premium Mithai & Sweet Box Packaging by ${BUSINESS.manufacturer}` },
   description: `${BUSINESS.tagline} Manufacturer of luxury mithai boxes, dry fruit packaging, festive sweet boxes & corporate gifting solutions. ${BUSINESS.experience} years of craftsmanship from ${BUSINESS.address.city}, Uttar Pradesh.`,
   keywords: 'mithai boxes, sweet box packaging, dry fruit boxes, festive packaging, wholesale sweet boxes, custom packaging India, Ajay Packers, Mirzapur packaging',
   openGraph: {
@@ -33,6 +34,7 @@ const TRUST_ITEMS = [
   { icon: Sparkles, text: 'Premium Materials' },
 ];
 
+import { PREVIEW_ENABLED, previewList } from '@/lib/sample-catalog';
 async function getFeaturedProducts() {
   try {
     const supabase = await createClient();
@@ -43,12 +45,12 @@ async function getFeaturedProducts() {
       .eq('is_featured', true)
       .limit(8);
 
-    if (error || !data) {
-      return [];
+    if (error || !data || (data.length === 0 && PREVIEW_ENABLED)) {
+      return PREVIEW_ENABLED ? previewList({ sort: 'popular', offset: 0, limit: 8 }).items : [];
     }
     return data;
   } catch {
-    return [];
+    return PREVIEW_ENABLED ? previewList({ sort: 'popular', offset: 0, limit: 8 }).items : [];
   }
 }
 
@@ -66,7 +68,7 @@ export default async function HomePage() {
       {/* ════════════════════════════════════
           2. TRUST MARQUEE STRIP
          ════════════════════════════════════ */}
-      <section style={{ background: '#FAF7F0', borderBottom: '1px solid #EDE4D6' }}>
+      <section id="main-content-after-hero" style={{ background: '#FAF7F0', borderBottom: '1px solid #EDE4D6' }}>
         <div className="overflow-hidden py-5">
           <div className="marquee-track">
             {[...TRUST_ITEMS, ...TRUST_ITEMS, ...TRUST_ITEMS, ...TRUST_ITEMS].map(({ icon: Icon, text }, i) => (
@@ -264,7 +266,7 @@ export default async function HomePage() {
                 </div>
 
                 <Link
-                  href={`/collections/${f.slug}`}
+                  href={`/products?search=${encodeURIComponent(String(f.name).split(' ')[0])}`}
                   className="mt-6 inline-flex items-center gap-1.5 text-xs font-bold transition-colors hover:text-[#B8955A]"
                   style={{ color: '#681C2D' }}
                 >

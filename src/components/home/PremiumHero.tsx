@@ -1,38 +1,31 @@
 'use client';
 
+import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Building2, ShieldCheck, Sparkles, Truck } from 'lucide-react';
 import { COPY } from '@/lib/constants';
 
-const ease = [0.16, 1, 0.3, 1] as const;
-
 export function PremiumHero() {
-  const reduceMotion = useReducedMotion();
-  const reveal = (delay = 0) => ({
-    initial: { opacity: 0, y: reduceMotion ? 0 : 22 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: reduceMotion ? 0.01 : 0.72, delay, ease },
-  });
+  const d = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties;
 
   return (
     <section className="premium-hero">
       <div className="premium-hero__texture" aria-hidden="true" />
       <div className="site-container premium-hero__layout">
         <div className="premium-hero__copy">
-          <motion.p className="premium-hero__eyebrow" {...reveal(0.05)}>
+          <p className="premium-hero__eyebrow hero-in" style={d(50)}>
             <Sparkles size={14} aria-hidden="true" />
             Ajay Packers, Mirzapur <span aria-hidden="true">/</span> Est. 1984
-          </motion.p>
+          </p>
 
-          <motion.h1 {...reveal(0.12)}>{COPY.heroHeadline}</motion.h1>
+          <h1 className="hero-in" style={d(120)}>{COPY.heroHeadline}</h1>
 
-          <motion.p className="premium-hero__lede" {...reveal(0.19)}>
+          <p className="premium-hero__lede hero-in" style={d(190)}>
             {COPY.heroSubtext}
-          </motion.p>
+          </p>
 
-          <motion.div className="premium-hero__actions" {...reveal(0.27)}>
+          <div className="premium-hero__actions hero-in" style={d(270)}>
             <Link href="/products" className="premium-action premium-action--primary">
               {COPY.heroPrimaryBtn}
               <ArrowRight size={17} aria-hidden="true" />
@@ -40,21 +33,16 @@ export function PremiumHero() {
             <Link href="/wholesale" className="premium-action premium-action--secondary">
               {COPY.heroSecondaryBtn}
             </Link>
-          </motion.div>
+          </div>
 
-          <motion.div className="premium-hero__trust" {...reveal(0.36)}>
+          <div className="premium-hero__trust hero-in" style={d(360)}>
             <span><ShieldCheck size={15} aria-hidden="true" /> Food-safe options</span>
             <span><Building2 size={15} aria-hidden="true" /> Direct manufacturer</span>
             <span><Truck size={15} aria-hidden="true" /> Pan-India dispatch</span>
-          </motion.div>
+          </div>
         </div>
 
-        <motion.div
-          className="premium-hero__visual"
-          initial={{ opacity: 0, x: reduceMotion ? 0 : 32 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: reduceMotion ? 0.01 : 0.9, delay: 0.16, ease }}
-        >
+        <div className="premium-hero__visual hero-in-right" style={d(160)}>
           <Image
             src="/images/editorial/gift-boxes-table.jpg"
             alt="Premium gift boxes arranged for a festive celebration"
@@ -69,7 +57,7 @@ export function PremiumHero() {
             <span>Crafted for</span>
             <strong>Every celebration</strong>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

@@ -1,139 +1,53 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
+import Link from 'next/link';
+import { X, Truck, Package, Factory, Sparkles, BadgeCheck } from 'lucide-react';
 
 const MESSAGES = [
-  '🎁 Free shipping on orders above ₹15,000',
-  '📦 Bulk orders welcome — Request a Quote',
-  '🏭 Direct factory pricing from Ajay Packers, Mirzapur',
-  '🎊 Festive & wedding packaging — customize your design',
-  '✅ GSTIN registered & pan-India dispatch available',
-  '🚀 Free shipping on orders above ₹15,000',
-  '📦 Bulk orders welcome — Request a Quote',
-  '🏭 Direct factory pricing from Ajay Packers, Mirzapur',
-  '🎊 Festive & wedding packaging — customize your design',
-  '✅ GSTIN registered & pan-India dispatch available',
+  { icon: Truck, text: 'Free shipping on orders above ₹15,000' },
+  { icon: Package, text: 'Bulk orders welcome — request a quote' },
+  { icon: Factory, text: 'Direct factory pricing from Ajay Packers, Mirzapur' },
+  { icon: Sparkles, text: 'Festive & wedding packaging — customise your design' },
+  { icon: BadgeCheck, text: 'GSTIN registered · pan-India dispatch' },
 ];
 
 export function AnnouncementBar() {
   const [visible, setVisible] = useState(true);
   const [paused, setPaused] = useState(false);
-  const trackRef = useRef<HTMLDivElement>(null);
-
   if (!visible) return null;
 
+  const row = (hidden: boolean) => (
+    <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
+      {MESSAGES.map(({ icon: Icon, text }) => (
+        <li key={text} className="flex items-center gap-2 whitespace-nowrap px-6 text-xs font-medium text-[#FAF7EF]">
+          <Icon size={14} className="text-[#C6A46A]" aria-hidden />
+          {text}
+          <span aria-hidden className="ml-6 text-[8px] text-[#C6A46A]/60">◆</span>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div
-      role="banner"
-      style={{
-        background: 'linear-gradient(90deg, #4A1420 0%, #681C2D 50%, #8B2B3F 100%)',
-        position: 'relative',
-        overflow: 'hidden',
-        height: 40,
-        display: 'flex',
-        alignItems: 'center',
-      }}
-    >
-      {/* Gold bottom border */}
-      <div style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0, height: 1,
-        background: 'rgba(184,149,90,0.4)',
-      }} />
-
-      {/* Left badge */}
-      <div style={{
-        flexShrink: 0,
-        paddingLeft: 16,
-        paddingRight: 12,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        zIndex: 10,
-        borderRight: '1px solid rgba(184,149,90,0.3)',
-      }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#B8955A', letterSpacing: '.1em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-          ✦ Offers
-        </span>
-      </div>
-
-      {/* Marquee area */}
-      <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}
+    <div className="relative flex h-9 items-center overflow-hidden border-b border-[#C6A46A]/30 bg-gradient-to-r from-[#4A1020] via-[#681B2D] to-[#4A1020] sm:h-10" role="region" aria-label="Announcements">
+      <Link href="/wholesale" className="z-10 hidden shrink-0 items-center border-r border-[#C6A46A]/30 bg-[#4A1020] px-4 text-[11px] font-bold uppercase tracking-[0.12em] text-[#C6A46A] hover:text-[#E3C88F] md:flex">
+        Bulk quote →
+      </Link>
+      <div
+        className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_32px,#000_calc(100%-32px),transparent)]"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
       >
-        {/* Fade masks */}
-        <div style={{
-          position: 'absolute', left: 0, top: 0, bottom: 0, width: 48, zIndex: 2,
-          pointerEvents: 'none',
-          background: 'linear-gradient(to right, #681C2D, transparent)',
-        }} />
-        <div style={{
-          position: 'absolute', right: 32, top: 0, bottom: 0, width: 48, zIndex: 2,
-          pointerEvents: 'none',
-          background: 'linear-gradient(to left, #8B2B3F, transparent)',
-        }} />
-
-        <div
-          ref={trackRef}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            animation: paused ? 'none' : 'marquee 35s linear infinite',
-            willChange: 'transform',
-          }}
-        >
-          {MESSAGES.map((msg, i) => (
-            <span
-              key={i}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                whiteSpace: 'nowrap',
-                fontSize: 12,
-                fontWeight: 500,
-                color: '#FAF7F0',
-                paddingLeft: 32,
-                paddingRight: 32,
-              }}
-            >
-              {msg}
-              <span style={{ marginLeft: 24, color: 'rgba(184,149,90,0.5)', fontSize: 10 }}>◆</span>
-            </span>
-          ))}
+        <div className={`flex w-max animate-[marquee_40s_linear_infinite] motion-reduce:animate-none ${paused ? '[animation-play-state:paused]' : ''}`}>
+          {row(false)}
+          {row(true)}
         </div>
       </div>
-
-      {/* Close button */}
-      <button
-        onClick={() => setVisible(false)}
-        aria-label="Dismiss announcement"
-        style={{
-          flexShrink: 0,
-          width: 32,
-          height: 32,
-          marginRight: 4,
-          borderRadius: 6,
-          border: 'none',
-          background: 'transparent',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'rgba(250,247,240,0.6)',
-          fontSize: 16,
-          lineHeight: 1,
-          transition: 'color .15s, background .15s',
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.color = '#FAF7F0';
-          (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.08)';
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.color = 'rgba(250,247,240,0.6)';
-          (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
-        }}
-      >
-        ✕
+      <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss announcements" className="z-10 mx-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#FAF7EF]/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#C6A46A]">
+        <X size={16} aria-hidden />
       </button>
     </div>
   );

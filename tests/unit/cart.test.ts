@@ -37,17 +37,16 @@ describe('Cart Pricing & Bulk Tiers Service', () => {
 
 describe('Order State Machine Transition Enforcement', () => {
   it('allows valid forward transitions', () => {
-    expect(isValidOrderStatusTransition('pending_payment', 'confirmed')).toBe(true);
+    expect(isValidOrderStatusTransition('pending', 'confirmed')).toBe(true);
     expect(isValidOrderStatusTransition('confirmed', 'processing')).toBe(true);
-    expect(isValidOrderStatusTransition('processing', 'packed')).toBe(true);
-    expect(isValidOrderStatusTransition('packed', 'shipped')).toBe(true);
+    expect(isValidOrderStatusTransition('processing', 'shipped')).toBe(true);
     expect(isValidOrderStatusTransition('shipped', 'delivered')).toBe(true);
   });
 
   it('rejects illegal status jumps or regressions', () => {
-    expect(isValidOrderStatusTransition('pending_payment', 'delivered')).toBe(false);
+    expect(isValidOrderStatusTransition('pending', 'delivered')).toBe(false);
     expect(isValidOrderStatusTransition('shipped', 'confirmed')).toBe(false);
-    expect(isValidOrderStatusTransition('delivered', 'pending_payment')).toBe(false);
+    expect(isValidOrderStatusTransition('delivered', 'pending')).toBe(false);
     expect(isValidOrderStatusTransition('cancelled', 'delivered')).toBe(false);
   });
 });

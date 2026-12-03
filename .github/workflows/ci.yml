@@ -6,58 +6,78 @@ on:
   pull_request:
     branches: [main, develop]
 
-# Cancel duplicate runs on the same branch — saves free minutes
+# Cancel superseded runs on the same ref to save free minutes
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  ci:
-    name: Test & Build
+  quality:
+    name: Typecheck, lint & test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 10
-
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Lint
+      - name: Install dependencies (lockfile must be up to date)
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint (errors fail the build; warnings are reported)
         run: pnpm lint
-        continue-on-error: true
-
-      - name: Run tests
+      - name: Unit tests
         run: pnpm test
-        continue-on-error: true
         env:
           NODE_ENV: test
-          MONGODB_URI: mongodb://localhost:27017/mithaiboxes_test
 
+  build:
+    name: Production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm build
         env:
           NODE_ENV: production
+          # Placeholders only: the build never contacts Supabase. Real values live in Vercel, never in this repo.
           NEXT_PUBLIC_APP_URL: http://localhost:3000
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://sbcjklefqqlhodqragum.supabase.co' }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-dummy-supabase-pub-key' }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || 'ci-dummy-supabase-secret-key' }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:dummy@localhost:5432/postgres' }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL || 'postgresql://postgres:dummy@localhost:5432/postgres' }}
-          NEXTAUTH_SECRET: ci-build-placeholder-secret
-          RESEND_API_KEY: re_placeholder
-          RAZORPAY_KEY_ID: rzp_test_placeholder
-          RAZORPAY_KEY_SECRET: placeholder_secret
-          OTP_SECRET: ci-otp-placeholder-secret
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable-key
+          SUPABASE_SECRET_KEY: ci-placeholder-secret-key
+          ADMIN_SESSION_SECRET: ci-placeholder-admin-session-secret-0123456789
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Audit (high severity and above)
+        run: pnpm audit --audit-level=high

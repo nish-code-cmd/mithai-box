@@ -50,3 +50,6 @@ next-env.d.ts
 
 # Agents config
 AGENTS.md
+
+# local upgrade backup
+/_backup_before_upgrade/

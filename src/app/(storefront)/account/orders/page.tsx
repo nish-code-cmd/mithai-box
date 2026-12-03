@@ -50,7 +50,7 @@ export default async function CustomerOrdersPage() {
                       {ORDER_STATUS_LABELS[o.status] || o.status}
                     </span>
                     <span className="font-bold text-sm text-[#24211F]">
-                      ₹{Number(o.total_amount).toLocaleString('en-IN')}
+                      ₹{Number(o.grand_total).toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>

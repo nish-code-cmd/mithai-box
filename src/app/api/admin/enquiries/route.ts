@@ -1,44 +1,30 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { requireAdminAuth } from '@/lib/auth/session';
+import { fail, ok, parsePaging } from '@/lib/api';
+
+const STATUSES = ['new', 'contacted', 'quoted', 'closed'];
 
 export async function GET(request: NextRequest) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   try {
-    await requireAdminAuth();
-    const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)));
-    const offset = (page - 1) * limit;
-    const status = searchParams.get('status');
+    const sp = new URL(request.url).searchParams;
+    const { page, limit, from, to } = parsePaging(sp);
+    const status = sp.get('status');
 
-    const admin = getAdminClient();
-    let query = admin
+    let query = getAdminClient()
       .from('wholesale_enquiries')
       .select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+      .range(from, to);
+    if (status && STATUSES.includes(status)) query = query.eq('status', status);
 
-    if (status) {
-      query = query.eq('status', status as any);
-    }
-
-    const { data: enquiries, count, error } = await query;
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        items: enquiries || [],
-        total: count || 0,
-        page,
-        limit,
-        totalPages: Math.ceil((count || 0) / limit),
-      },
-    });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
+    const { data, count, error } = await query;
+    if (error) return fail(error.message, 500);
+    return ok({ items: data ?? [], total: count ?? 0, page, limit, totalPages: Math.ceil((count ?? 0) / limit) });
+  } catch (err) {
+    console.error('[Admin Enquiries GET]', err);
+    return fail('Internal server error', 500);
   }
 }

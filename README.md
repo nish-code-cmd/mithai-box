@@ -2,14 +2,14 @@
 
 <div align="center">
 
-<img src="./public/images/editorial/Gemini_Generated_Image_3w4lsp3w4lsp3w4l.png" alt="Mithai Box Wala Logo" width="120" style="border-radius: 24px; box-shadow: 0 8px 32px rgba(104,28,45,0.3);" />
+<img src="./public/images/brand/logo-badge.webp" alt="Mithai Box Wala Logo" width="120" style="border-radius: 24px; box-shadow: 0 8px 32px rgba(104,28,45,0.3);" />
 
 ### *"Every Sweet Deserves a Beautiful Beginning."*
 **"The Perfection of Your Sweets, Paired with Our Ultimate Packaging."**
 
 [![CI Status](https://github.com/nish-code-cmd/mithai-box/actions/workflows/ci.yml/badge.svg)](https://github.com/nish-code-cmd/mithai-box/actions)
-[![Next.js](https://img.shields.io/badge/Next.js-16.4.3-black?style=flat&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?style=flat&logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Database-Supabase_PostgreSQL-3ECF8E?style=flat&logo=supabase)](https://supabase.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind_CSS_4-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![License](https://img.shields.io/badge/License-Proprietary-681C2D?style=flat)](#)
@@ -65,15 +65,15 @@ A full-stack, enterprise-grade e-commerce storefront, wholesale quotation CRM, a
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Framework** | Next.js 16.4.3 (App Router, Server Components & Route Handlers) |
-| **Language** | TypeScript 5.9 (Strict Type Checking) |
+| **Framework** | Next.js 16.4.6 (App Router, Server Components & Route Handlers) |
+| **Language** | TypeScript 6 (strict) |
 | **Styling** | Tailwind CSS 4 with custom CSS design tokens & keyframes |
 | **Database** | Supabase PostgreSQL (11 Relational Tables with RLS & Triggers) |
 | **Auth** | Supabase Auth + `@supabase/ssr` (Cookie-based Sessions) |
 | **State** | Zustand (Cart & Storefront UI drawers) |
 | **Payments** | Razorpay Node.js SDK & Webhook verification |
-| **Testing** | Vitest 3+ for unit & validation suites |
-| **CI / CD** | GitHub Actions (automated linting, tests & production builds) |
+| **Testing** | Vitest for unit & validation suites |
+| **CI / CD** | GitHub Actions CI (typecheck, lint, tests, build, audit); CD via Vercel Git integration |
 
 ---
 
@@ -114,44 +114,29 @@ erDiagram
 ## 🚀 Getting Started
 
 ### 1. Prerequisites
-* **Node.js** v20.x or higher
+* **Node.js** v20.9 or higher (CI uses Node 22)
 * **pnpm** v10.x (`npm install -g pnpm`)
 * A **Supabase** project (or local Supabase CLI)
 
 ### 2. Environment Setup
-Create a `.env.local` file in the project root:
-
-```env
-# Application URL
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-
-# Supabase Configuration
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
-SUPABASE_SECRET_KEY=sb_secret_your_service_role_key_here
-
-# PostgreSQL Direct Connections (for migrations and pooler)
-DATABASE_URL=postgresql://postgres.your-id:password@pooler.supabase.com:6543/postgres?pgbouncer=true
-DIRECT_URL=postgresql://postgres.your-id:password@pooler.supabase.com:5432/postgres
-
-# Super Admin Master Bootstrap Credentials
-ADMIN_BOOTSTRAP_EMAIL=mithaiboxwala@gmail.com
-ADMIN_BOOTSTRAP_PASSWORD=MithaiAdmin2024!
-
-# Razorpay Payments (Test or Live)
-NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_YourKeyId
-RAZORPAY_KEY_SECRET=YourSecretKey
+```bash
+cp .env.example .env.local   # then fill in the values — every variable is documented inside the file
+pnpm env:check               # validates your configuration without printing secrets
 ```
+The full variable table, free-tier limits and Vercel steps are in **[DEPLOYMENT.md](./DEPLOYMENT.md)**. Real keys and passwords must live only in `.env.local` / Vercel — never in the repository.
 
 ### 3. Install Dependencies
 ```bash
 pnpm install
 ```
 
-### 4. Database Setup & Migrations
-Run the production master SQL migration on your Supabase instance:
+### 4. Database, accounts & sample data
+Apply the SQL files in `supabase/migrations/` in the Supabase SQL editor (order listed in DEPLOYMENT.md), then:
 ```bash
-pnpm run db:setup
+ADMIN_BOOTSTRAP_EMAIL=you@yourdomain.com ADMIN_BOOTSTRAP_PASSWORD='a-strong-password' pnpm bootstrap:admin
+TEST_CUSTOMER_EMAIL=test.customer@example.com TEST_CUSTOMER_PASSWORD='Another-Strong-1' pnpm bootstrap:customer
+pnpm seed             # optional: 13 flagged sample products with images
+pnpm sample:remove    # before launch (dry run; add -- --yes to delete)
 ```
 
 ### 5. Start Development Server
@@ -164,15 +149,9 @@ pnpm dev
 
 ---
 
-## 🔑 Default Super Admin Credentials
+## 🔑 Admin Access
 
-The platform includes a built-in Super Administrator account pre-configured in Supabase:
-
-* **Portal URL:** `/admin/login`
-* **Admin Email:** `mithaiboxwala@gmail.com`
-* **Admin Password:** `MithaiAdmin2024!`
-
-*(You can also use the one-click **"⚡ Auto-fill Super Admin credentials"** shortcut directly on the `/admin/login` page during development).*
+There is **no default or shared admin password**. Create your Super Admin once with `pnpm bootstrap:admin` (see above), then sign in at `/admin/login`. Credentials are stored only in Supabase Auth. Use a unique password and rotate it if it is ever shared.
 
 ---
 
@@ -237,11 +216,33 @@ pnpm build
 
 ---
 
+---
+
+## 🔄 CI / CD
+
+**CI** (`.github/workflows/ci.yml`) runs on every push and pull request to `main` and `develop`:
+
+1. `pnpm install --frozen-lockfile` (fails if `pnpm-lock.yaml` is out of date)
+2. `pnpm typecheck`, `pnpm lint` (errors fail; warnings are reported) and `pnpm test`
+3. `pnpm build` with placeholder environment values only
+4. `pnpm audit --audit-level=high` as a separate job
+
+No secrets are needed or stored in GitHub for CI.
+
+**CD** uses Vercel's Git integration: connect the repository in Vercel, add the environment variables from [DEPLOYMENT.md](./DEPLOYMENT.md) in the Vercel dashboard, and every push to `main` deploys to production while pull requests get preview URLs. Keep production deploys gated behind a green CI check (Vercel → Settings → Git).
+
+## 🩺 Troubleshooting
+
+* `pnpm diagnose` checks your Supabase keys, the `profiles` table and the admin account. A "fetch failed" error usually means the free Supabase project is paused: restore it from the dashboard.
+* Dev server shows an old Next.js version: run `pnpm install`, delete `.next`, restart.
+
+---
+
 ## 📦 Brand Image Assets Reference
 
 Official brand assets located in `/public/images/editorial/`:
-* **Main Brand Logo:** `public/images/editorial/Gemini_Generated_Image_3w4lsp3w4lsp3w4l.png`
-* **Signature Luxury Box Showcase:** `public/images/editorial/Gemini_Generated_Image_jbsl4ljbsl4ljbsl.png`
+* **Main Brand Logo:** `public/images/brand/logo-badge.webp (also logo-mark, logo-lockup)`
+* **Signature Luxury Box Showcase:** `public/images/brand/hero-showcase.webp; hero slides in public/images/slides/; category tiles in public/images/categories/<slug>.webp (replace with your own photos, about 720x900)`
 
 ---
 

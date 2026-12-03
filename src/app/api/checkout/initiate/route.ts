@@ -1,170 +1,94 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { InitiateCheckoutSchema } from '@/lib/validation/schemas';
 import { createRazorpayOrder } from '@/lib/payments/razorpay';
-import { nanoid } from 'nanoid';
+import { calculateCart } from '@/server/services/cart.service';
+import { createPendingOrder, generateOrderNumber } from '@/server/services/order.service';
+import { consumePersistentRateLimit } from '@/lib/security/rate-limit';
+import { getClientIp, isTrustedMutation } from '@/lib/security/request';
+
+const ItemsSchema = z
+  .array(z.object({ productId: z.string().min(1), quantity: z.coerce.number().int().min(1).max(100000) }))
+  .max(100);
+
+function paymentsConfigured(): boolean {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  return Boolean(process.env.RAZORPAY_KEY_ID && secret && !secret.includes('REPLACE'));
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    if (!isTrustedMutation(request)) {
+      return NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 });
+    }
+    const limited = await consumePersistentRateLimit({ namespace: 'checkout', identifier: getClientIp(request), limit: 15, windowMs: 10 * 60 * 1000 });
+    if (!limited.allowed) {
+      return NextResponse.json({ success: false, error: 'Too many checkout attempts. Please wait a few minutes.' }, { status: 429 });
+    }
+
+    const body = await request.json().catch(() => null);
     const parsed = InitiateCheckoutSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: 'Validation failed', details: parsed.error.format() },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Validation failed' }, { status: 400 });
     }
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-
     const admin = getAdminClient();
 
-    // 1. Get items to checkout
-    let cartItems: any[] = [];
+    // Items come from the signed-in user's saved cart, falling back to the client-supplied lines.
+    // Only product ids + quantities are trusted from the client; prices are always read from the DB.
+    let requested: { productId: string; quantity: number }[] = [];
     if (user) {
-      const { data } = await admin
-        .from('cart_items')
-        .select('*, products(*)')
-        .eq('user_id', user.id);
-      cartItems = data || [];
+      const { data } = await admin.from('cart_items').select('product_id, quantity').eq('user_id', user.id);
+      requested = (data ?? []).map((r: any) => ({ productId: r.product_id, quantity: r.quantity }));
     }
-
-    // If database cart empty, check if items were passed directly in body
-    if (cartItems.length === 0 && Array.isArray((body as any).items) && (body as any).items.length > 0) {
-      cartItems = (body as any).items.map((it: any) => ({
-        product_id: it.productId || it.id,
-        quantity: it.quantity || 1,
-        products: {
-          id: it.productId || it.id,
-          name: it.name,
-          sku: it.sku,
-          base_price: it.unitPrice || it.basePrice || 0,
-          images: it.imageUrl ? [it.imageUrl] : [],
-        },
-      }));
+    if (requested.length === 0) {
+      const raw = (body as any)?.items;
+      const items = ItemsSchema.safeParse(Array.isArray(raw) ? raw.map((it: any) => ({ productId: it.productId ?? it.id, quantity: it.quantity })) : []);
+      if (items.success) requested = items.data;
     }
-
-    if (cartItems.length === 0) {
+    if (requested.length === 0) {
       return NextResponse.json({ success: false, error: 'Your cart is empty' }, { status: 400 });
     }
 
-    // 2. Calculate financial totals server-side
-    let subtotal = 0;
-    const orderItemsToInsert: any[] = [];
-
-    for (const item of cartItems) {
-      const prod = item.products;
-      if (!prod) continue;
-      const unitPrice = Number(prod.base_price || 0);
-      const qty = Number(item.quantity || 1);
-      const totalItemPrice = unitPrice * qty;
-      subtotal += totalItemPrice;
-
-      const firstImg = Array.isArray(prod.images) && prod.images.length > 0
-        ? (typeof prod.images[0] === 'string' ? prod.images[0] : prod.images[0]?.url)
-        : null;
-
-      orderItemsToInsert.push({
-        product_id: prod.id,
-        product_name: prod.name,
-        product_sku: prod.sku,
-        product_image: firstImg,
-        quantity: qty,
-        unit_price: unitPrice,
-        total_price: totalItemPrice,
-      });
+    const calc = await calculateCart(requested, parsed.data.couponCode);
+    if (!calc.isValid) {
+      return NextResponse.json({ success: false, error: calc.errors[0] ?? 'Cart is invalid', errors: calc.errors }, { status: 400 });
+    }
+    if (parsed.data.couponCode && calc.couponError) {
+      return NextResponse.json({ success: false, error: calc.couponError }, { status: 400 });
     }
 
-    // Discount check
-    let discountAmount = 0;
-    if (parsed.data.couponCode) {
-      const { data: coupon } = await admin
-        .from('coupons')
-        .select('*')
-        .eq('code', parsed.data.couponCode.toUpperCase().trim())
-        .eq('is_active', true)
-        .maybeSingle();
-
-      if (coupon) {
-        if (!coupon.min_order_amount || subtotal >= coupon.min_order_amount) {
-          discountAmount = coupon.discount_type === 'percent'
-            ? Math.round((subtotal * coupon.discount_value) / 100)
-            : coupon.discount_value;
-        }
-      }
+    const live = paymentsConfigured();
+    if (!live && process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ success: false, error: 'Online payments are not available right now. Please contact us to place your order.' }, { status: 503 });
     }
 
-    // Packaging GST (12% standard)
-    const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-    const gstAmount = Math.round(discountedSubtotal * 0.12 * 100) / 100;
-    const shippingCharge = discountedSubtotal >= 5000 ? 0 : 250; // Free above ₹5000
-    const totalAmount = Math.round(discountedSubtotal + gstAmount + shippingCharge);
-
-    // 3. Generate Order Number
-    const date = new Date();
-    const dateStr = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-    const orderNumber = `MB-${dateStr}-${nanoid(6).toUpperCase()}`;
-
-    // 4. Create Razorpay order
-    let razorpayOrderId: string | null = null;
-    const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID;
-    const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET;
-
-    if (razorpayKeyId && razorpayKeySecret && !razorpayKeySecret.includes('REPLACE')) {
+    const orderNumber = generateOrderNumber();
+    let razorpayOrderId: string;
+    if (live) {
       try {
-        const rpOrder = await createRazorpayOrder({
-          amount: totalAmount * 100, // paise
-          currency: 'INR',
-          receipt: orderNumber,
-        });
-        razorpayOrderId = rpOrder.id;
-      } catch (rpErr: any) {
-        console.warn('[Razorpay Order Creation Fallback]', rpErr.message);
-        razorpayOrderId = `order_mock_${Date.now()}`;
+        const rp = await createRazorpayOrder({ amount: Math.round(calc.grandTotal * 100), currency: 'INR', receipt: orderNumber });
+        razorpayOrderId = rp.id;
+      } catch (err) {
+        console.error('[Checkout] Razorpay order failed', err);
+        return NextResponse.json({ success: false, error: 'Could not start payment. Please try again.' }, { status: 502 });
       }
     } else {
-      razorpayOrderId = `order_mock_${Date.now()}`;
+      razorpayOrderId = `order_mock_${Date.now()}`; // development only
     }
 
-    // 5. Insert order into Supabase
-    const { data: order, error: orderErr } = await admin
-      .from('orders')
-      .insert({
-        order_number: orderNumber,
-        user_id: user?.id || null,
-        status: 'pending',
-        payment_status: 'pending',
-        payment_method: 'razorpay',
-        razorpay_order_id: razorpayOrderId,
-        subtotal,
-        discount_amount: discountAmount,
-        shipping_charge: shippingCharge,
-        gst_amount: gstAmount,
-        total_amount: totalAmount,
-        coupon_code: parsed.data.couponCode || null,
-        shipping_address: {
-          ...parsed.data.shippingAddress,
-          contact: parsed.data.contact,
-        },
-      })
-      .select()
-      .single();
-
-    if (orderErr || !order) {
-      console.error('[Order Insert Error]', orderErr);
-      return NextResponse.json({ success: false, error: 'Failed to create order' }, { status: 500 });
-    }
-
-    // 6. Insert order items
-    if (orderItemsToInsert.length > 0) {
-      const itemsWithOrderId = orderItemsToInsert.map((item) => ({
-        ...item,
-        order_id: order.id,
-      }));
-      await admin.from('order_items').insert(itemsWithOrderId);
-    }
+    const order = await createPendingOrder({
+      userId: user?.id ?? null,
+      calculation: calc,
+      orderNumber,
+      razorpayOrderId,
+      shippingAddress: { ...parsed.data.shippingAddress, contact: parsed.data.contact },
+    });
+    if (!order) return NextResponse.json({ success: false, error: 'Failed to create order' }, { status: 500 });
 
     return NextResponse.json({
       success: true,
@@ -172,13 +96,14 @@ export async function POST(request: NextRequest) {
         orderId: order.id,
         orderNumber: order.order_number,
         razorpayOrderId,
-        amount: totalAmount,
+        amount: calc.grandTotal,
         currency: 'INR',
-        razorpayKeyId: razorpayKeyId || 'rzp_test_placeholder',
+        razorpayKeyId: live ? process.env.RAZORPAY_KEY_ID : 'rzp_test_placeholder',
+        mock: !live,
       },
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Checkout Initiate Error]', err);
-    return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

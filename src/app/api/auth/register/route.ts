@@ -1,107 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { consumePersistentRateLimit } from '@/lib/security/rate-limit';
+import { getClientIp, isTrustedMutation } from '@/lib/security/request';
+
+/** Local development only: expose the real cause so setup problems are diagnosable. Never in production. */
+const devDetail = (m?: string) => (process.env.NODE_ENV !== 'production' && m ? { detail: m } : {});
+
+const RegisterSchema = z.object({
+  name: z.string().trim().min(2, 'Full name is required').max(100),
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address').max(254),
+  phone: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().regex(/^[+\d][\d\s-]{6,17}$/, 'Enter a valid phone number').optional()),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long')
+    .max(72, 'Password is too long')
+    .regex(/[A-Za-z]/, 'Password must include a letter')
+    .regex(/\d/, 'Password must include a number'),
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => null);
-    if (!body) {
-      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-    }
+    if (!isTrustedMutation(request)) return NextResponse.json({ error: 'Invalid request origin' }, { status: 403 });
+    const rl = await consumePersistentRateLimit({ namespace: 'register', identifier: getClientIp(request), limit: 8, windowMs: 60 * 60 * 1000 });
+    if (!rl.allowed) return NextResponse.json({ error: 'Too many sign-up attempts. Please try again later.' }, { status: 429 });
 
-    const { email, password, name, phone } = body;
+    const parsed = RegisterSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, { status: 400 });
+    const { name, email, phone, password } = parsed.data;
 
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const cleanName = String(name || '').trim();
-    const cleanPhone = phone ? String(phone).trim() : null;
-    const cleanPassword = String(password || '');
-
-    if (!cleanName) {
-      return NextResponse.json({ error: 'Full name is required' }, { status: 400 });
-    }
-
-    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
-    }
-
-    if (cleanPassword.length < 8) {
-      return NextResponse.json({ error: 'Password must be at least 8 characters long' }, { status: 400 });
-    }
-
-    const adminClient = getAdminClient();
-
-    // Check if user already exists
-    const { data: existingProfile } = await adminClient
-      .from('profiles')
-      .select('id, email')
-      .eq('email', normalizedEmail)
-      .maybeSingle();
-
-    if (existingProfile) {
-      return NextResponse.json(
-        { error: 'An account with this email already exists. Please sign in.' },
-        { status: 409 }
-      );
-    }
-
-    // Create user in Supabase Auth with email auto-confirmed
-    const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-      email: normalizedEmail,
-      password: cleanPassword,
+    const admin = getAdminClient();
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password,
       email_confirm: true,
-      user_metadata: {
-        full_name: cleanName,
-        phone: cleanPhone,
-      },
+      user_metadata: { full_name: name, name, phone: phone ?? null },
     });
-
-    if (authError) {
-      console.error('[Registration Auth Error]:', authError);
-      if (
-        authError.message.toLowerCase().includes('already registered') ||
-        authError.message.toLowerCase().includes('already exists')
-      ) {
-        return NextResponse.json(
-          { error: 'An account with this email already exists. Please sign in.' },
-          { status: 409 }
-        );
+    if (authError || !authData?.user) {
+      const msg = (authError?.message ?? '').toLowerCase();
+      if (msg.includes('already') || msg.includes('exists') || msg.includes('registered')) {
+        return NextResponse.json({ error: 'An account with this email already exists. Please sign in.' }, { status: 409 });
       }
-      return NextResponse.json({ error: authError.message }, { status: 400 });
+      console.error('[Register] auth error', authError?.message);
+      return NextResponse.json({ error: 'Could not create your account. Please try again.', ...devDetail(authError?.message) }, { status: 400 });
     }
-
     const user = authData.user;
 
-    // Upsert into public.profiles
-    const { error: profileError } = await adminClient.from('profiles').upsert(
-      {
-        id: user.id,
-        email: normalizedEmail,
-        name: cleanName,
-        phone: cleanPhone,
-        role: 'customer',
-        is_active: true,
-        updated_at: new Date().toISOString(),
-      },
+    // Sync public.profiles. Never allow this endpoint to produce anything but a customer.
+    const { error: profileError } = await admin.from('profiles').upsert(
+      { id: user.id, email, name, phone: phone ?? null, role: 'customer', is_active: true, updated_at: new Date().toISOString() },
       { onConflict: 'id' }
     );
-
     if (profileError) {
-      console.warn('[Registration Profile Upsert Warning]:', profileError.message);
+      console.error('[Register] profile sync failed, rolling back auth user', profileError.message);
+      await admin.auth.admin.deleteUser(user.id);
+      return NextResponse.json({ error: 'Could not finish creating your account. Please try again.', ...devDetail(`${profileError.message} — run the SQL migrations (see pnpm run diagnose)`) }, { status: 500 });
     }
 
-    return NextResponse.json({
-      success: true,
-      message: 'Account created successfully',
-      user: {
-        id: user.id,
-        email: user.email,
-        name: cleanName,
-      },
-    });
-  } catch (error: any) {
-    console.error('[Registration Unexpected Error]:', error);
-    return NextResponse.json(
-      { error: error.message || 'Registration failed. Please try again.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: true, message: 'Account created successfully', user: { id: user.id, email, name } });
+  } catch (err) {
+    console.error('[Register] unexpected', err);
+    return NextResponse.json({ error: 'Registration failed. Please try again.', ...devDetail(err instanceof Error ? `${err.message} — run pnpm run diagnose` : undefined) }, { status: 500 });
   }
 }

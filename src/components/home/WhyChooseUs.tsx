@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
+import Reveal from '@/components/ui/Reveal';
 import { Award, ShieldCheck, Sparkles, Truck, Factory, HeartHandshake } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
 
@@ -52,12 +52,9 @@ export function WhyChooseUs() {
           {PILLARS.map((p, i) => {
             const Icon = p.icon;
             return (
-              <motion.div
+              <Reveal
                 key={p.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.45, delay: i * 0.08 }}
+                delay={i * 80}
                 className="bg-white rounded-2xl p-6 sm:p-7 border border-[#EDE4D6] hover:border-[#B8955A] hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
               >
                 <div>
@@ -79,7 +76,7 @@ export function WhyChooseUs() {
                   <Sparkles size={11} />
                   <span>Guaranteed Standard</span>
                 </div>
-              </motion.div>
+              </Reveal>
             );
           })}
         </div>

@@ -1,56 +1,42 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { requireAdminAuth } from '@/lib/auth/session';
+import { fail, ok } from '@/lib/api';
+import { CouponInputSchema } from '@/lib/admin-schemas';
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function PUT(
-  request: NextRequest,
-  { params }: Params
-) {
+export async function PUT(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   try {
-    await requireAdminAuth();
     const { id } = await params;
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return fail('Invalid request');
 
-    const admin = getAdminClient();
-    const { data: coupon, error } = await admin
-      .from('coupons')
-      .update(body)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error || !coupon) {
-      return NextResponse.json({ success: false, error: 'Coupon not found or update failed' }, { status: 400 });
+    // Simple toggle path used by the list UI
+    if (Object.keys(body).length === 1 && typeof body.is_active === 'boolean') {
+      const { data, error } = await getAdminClient().from('coupons').update({ is_active: body.is_active }).eq('id', id).select().single();
+      if (error || !data) return fail('Coupon not found or update failed');
+      return ok(data);
     }
 
-    return NextResponse.json({ success: true, data: coupon });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
+    const parsed = CouponInputSchema.safeParse(body);
+    if (!parsed.success) return fail(`${parsed.error.issues[0]?.path.join('.') || 'input'}: ${parsed.error.issues[0]?.message}`);
+    const { data, error } = await getAdminClient().from('coupons').update(parsed.data).eq('id', id).select().single();
+    if (error || !data) return fail(error?.code === '23505' ? 'A coupon with this code already exists' : 'Coupon not found or update failed');
+    return ok(data);
+  } catch (err) {
+    console.error('[Admin Coupon PUT]', err);
+    return fail('Internal server error', 500);
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: Params
-) {
-  try {
-    await requireAdminAuth();
-    const { id } = await params;
-    const admin = getAdminClient();
-
-    const { error } = await admin
-      .from('coupons')
-      .update({ is_active: false })
-      .eq('id', id);
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-    }
-
-    return NextResponse.json({ success: true, message: 'Coupon deactivated successfully' });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
-  }
+export async function DELETE(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
+  const { id } = await params;
+  const { error } = await getAdminClient().from('coupons').update({ is_active: false }).eq('id', id);
+  if (error) return fail(error.message);
+  return ok({ message: 'Coupon deactivated successfully' });
 }

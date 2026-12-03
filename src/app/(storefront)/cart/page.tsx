@@ -20,7 +20,7 @@ export default function CartPage() {
       const res = await fetch('/api/cart/coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: couponCode }),
+        body: JSON.stringify({ code: couponCode, items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })) }),
       });
       const data = await res.json();
       if (data.success) {

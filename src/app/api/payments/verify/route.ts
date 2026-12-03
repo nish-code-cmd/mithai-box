@@ -2,72 +2,48 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { VerifyPaymentSchema } from '@/lib/validation/schemas';
 import { verifyPaymentSignature } from '@/lib/payments/razorpay';
+import { markOrderPaid } from '@/server/services/order.service';
+import { isTrustedMutation } from '@/lib/security/request';
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const parsed = VerifyPaymentSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: 'Validation failed', details: parsed.error.format() },
-        { status: 400 }
-      );
+    if (!isTrustedMutation(request)) {
+      return NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 });
     }
-
+    const parsed = VerifyPaymentSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: 'Validation failed' }, { status: 400 });
+    }
     const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
 
-    const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET;
-    const isMock = !razorpayKeySecret || razorpayKeySecret.includes('REPLACE') || razorpay_order_id.startsWith('order_mock_');
-
-    if (!isMock) {
+    // Mock payments are possible only outside production, and only for orders created in mock mode.
+    const mockAllowed = process.env.NODE_ENV !== 'production' && razorpay_order_id.startsWith('order_mock_');
+    if (!mockAllowed) {
+      let valid = false;
       try {
-        const isValid = verifyPaymentSignature(
-          razorpay_order_id,
-          razorpay_payment_id,
-          razorpay_signature
-        );
-        if (!isValid) {
-          return NextResponse.json({ success: false, error: 'Invalid payment signature' }, { status: 400 });
-        }
-      } catch (sigErr: any) {
-        console.error('[Signature Verification Error]', sigErr.message);
-        return NextResponse.json({ success: false, error: 'Signature verification failed' }, { status: 400 });
+        valid = verifyPaymentSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+      } catch (err) {
+        console.error('[Payment verify]', (err as Error).message);
       }
+      if (!valid) return NextResponse.json({ success: false, error: 'Invalid payment signature' }, { status: 400 });
     }
 
-    const admin = getAdminClient();
-
-    // Update order in Supabase
-    const { data: order, error: updateErr } = await admin
-      .from('orders')
-      .update({
-        payment_status: 'paid',
-        status: 'confirmed',
-        razorpay_order_id,
-        razorpay_payment_id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', orderId)
-      .select('id, order_number, total_amount, status, payment_status, user_id')
-      .single();
-
-    if (updateErr || !order) {
-      console.error('[Order Update Payment Error]', updateErr);
-      return NextResponse.json({ success: false, error: 'Order not found or update failed' }, { status: 404 });
+    // The signature covers razorpay_order_id: it must be the one stored on this order.
+    const { data: stored } = await getAdminClient().from('orders').select('id, razorpay_order_id').eq('id', orderId).maybeSingle();
+    if (!stored || stored.razorpay_order_id !== razorpay_order_id) {
+      return NextResponse.json({ success: false, error: 'Payment does not match this order' }, { status: 400 });
     }
-
-    // Clear cart if user is known
-    if (order.user_id) {
-      await admin.from('cart_items').delete().eq('user_id', order.user_id);
+    const result = await markOrderPaid({ orderId, razorpayOrderId: razorpay_order_id, razorpayPaymentId: razorpay_payment_id });
+    if (!result.ok || !result.order) {
+      return NextResponse.json({ success: false, error: result.error ?? 'Order not found' }, { status: 404 });
     }
-
     return NextResponse.json({
       success: true,
       message: 'Payment verified and order confirmed successfully',
-      data: order,
+      data: { ...result.order, payment_status: 'paid', status: 'confirmed' },
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Payment Verification Error]', err);
-    return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

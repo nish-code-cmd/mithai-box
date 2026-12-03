@@ -42,7 +42,7 @@ export default function WholesalePage() {
       }
 
       setSuccessMsg(
-        `Thank you, ${formData.contactName}. Your wholesale enquiry has been registered with reference #${data.data?.referenceNumber}. Ajay Kumar & Sanjay Kumar will reach out shortly.`
+        `Thank you, ${formData.contactName}. Your wholesale enquiry has been registered with reference #${data.referenceNumber ?? ''}. Ajay Kumar & Sanjay Kumar will reach out shortly.`
       );
       setFormData({
         contactName: '',

@@ -1,54 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getAdminClient } from '@/lib/supabase/admin';
+import { isTrustedMutation } from '@/lib/security/request';
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ itemId: string }> }
-) {
+type Params = { params: Promise<{ itemId: string }> };
+
+async function guard(request: NextRequest) {
+  if (!isTrustedMutation(request)) return { error: NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 }) };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 }) };
+  return { supabase, user };
+}
+
+export async function PUT(request: NextRequest, { params }: Params) {
   try {
+    const g = await guard(request);
+    if ('error' in g) return g.error;
     const { itemId } = await params;
-    const body = await request.json();
-    const quantity = parseInt(body.quantity, 10);
-
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    const admin = getAdminClient();
-
+    const body = await request.json().catch(() => ({}));
+    const quantity = parseInt(body?.quantity, 10);
+    if (!Number.isFinite(quantity) || quantity > 100000) {
+      return NextResponse.json({ success: false, error: 'Invalid quantity' }, { status: 400 });
+    }
     if (quantity <= 0) {
-      await admin.from('cart_items').delete().eq('id', itemId);
+      await g.supabase.from('cart_items').delete().eq('id', itemId).eq('user_id', g.user.id);
       return NextResponse.json({ success: true, message: 'Item removed' });
     }
-
-    const { data: updated, error } = await admin
+    const { data: updated, error } = await g.supabase
       .from('cart_items')
       .update({ quantity, updated_at: new Date().toISOString() })
       .eq('id', itemId)
+      .eq('user_id', g.user.id)
       .select('*, products(*)')
-      .single();
-
-    if (error) {
-      return NextResponse.json({ success: false, error: 'Failed to update item' }, { status: 400 });
-    }
-
+      .maybeSingle();
+    if (error || !updated) return NextResponse.json({ success: false, error: 'Failed to update item' }, { status: 400 });
     return NextResponse.json({ success: true, item: updated });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
+  } catch (err) {
+    console.error('[Cart item PUT]', err);
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ itemId: string }> }
-) {
+export async function DELETE(request: NextRequest, { params }: Params) {
   try {
+    const g = await guard(request);
+    if ('error' in g) return g.error;
     const { itemId } = await params;
-    const admin = getAdminClient();
-    await admin.from('cart_items').delete().eq('id', itemId);
-
+    await g.supabase.from('cart_items').delete().eq('id', itemId).eq('user_id', g.user.id);
     return NextResponse.json({ success: true, message: 'Item deleted' });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
+  } catch (err) {
+    console.error('[Cart item DELETE]', err);
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

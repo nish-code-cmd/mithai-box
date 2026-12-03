@@ -1,61 +1,44 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { requireAdminAuth } from '@/lib/auth/session';
+import { fail, ok } from '@/lib/api';
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+const AdjustSchema = z
+  .object({
+    adjustment: z.coerce.number().int().optional(),
+    stock: z.coerce.number().int().min(0).optional(),
+    reason: z.string().trim().min(3, 'A reason of at least 3 characters is required').max(300),
+  })
+  .refine((v) => v.adjustment !== undefined || v.stock !== undefined, { message: 'Provide an adjustment or a new stock level' });
+
+/** PUT /api/admin/inventory/[id] — atomic stock change with a mandatory reason and an inventory_logs row. */
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   try {
-    await requireAdminAuth();
     const { id } = await params;
-    const body = await request.json();
-    const { adjustment, stock } = body;
+    const parsed = AdjustSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid request');
+    const { adjustment, stock, reason } = parsed.data;
 
     const admin = getAdminClient();
-    const { data: product } = await admin
-      .from('products')
-      .select('id, stock')
-      .eq('id', id)
-      .single();
+    const { data: product } = await admin.from('products').select('id, stock').eq('id', id).maybeSingle();
+    if (!product) return fail('Product not found', 404);
 
-    if (!product) {
-      return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
-    }
+    const delta = stock !== undefined ? stock - Number(product.stock) : (adjustment as number);
+    if (delta === 0) return ok({ id, stock: product.stock, unchanged: true });
 
-    let newStock = product.stock;
-    if (typeof stock === 'number') {
-      newStock = Math.max(0, stock);
-    } else if (typeof adjustment === 'number') {
-      newStock = Math.max(0, product.stock + adjustment);
-    }
-
-    const { data: updated, error } = await admin
-      .from('products')
-      .update({ stock: newStock, updated_at: new Date().toISOString() })
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-    }
-
-    // Record audit log
-    const changeQty = newStock - product.stock;
-    if (changeQty !== 0) {
-      await admin.from('inventory_logs').insert({
-        product_id: id,
-        previous_stock: product.stock,
-        new_stock: newStock,
-        change_qty: changeQty,
-        reason: body.reason || (changeQty > 0 ? 'Manual stock addition' : 'Manual stock reduction'),
-        created_by: 'admin',
-      });
-    }
-
-    return NextResponse.json({ success: true, data: updated });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
+    const { data: newStock, error } = await admin.rpc('adjust_stock', {
+      p_product_id: id,
+      p_delta: delta,
+      p_reason: reason,
+      p_actor: g.admin.email,
+    });
+    if (error) return fail(error.message, 400);
+    return ok({ id, stock: newStock, previous: product.stock });
+  } catch (err) {
+    console.error('[Admin Inventory PUT]', err);
+    return fail('Internal server error', 500);
   }
 }

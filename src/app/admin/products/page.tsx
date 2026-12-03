@@ -1,9 +1,8 @@
 import React from 'react';
-import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { getAdminSession } from '@/lib/auth/session';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { Plus, Edit, Eye, Search } from 'lucide-react';
+import { safeSearch } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +11,6 @@ export default async function AdminProductsPage({
 }: {
   searchParams: Promise<{ search?: string; category?: string }>;
 }) {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
-  }
   const { search, category } = await searchParams;
 
   const adminClient = getAdminClient();
@@ -29,7 +24,8 @@ export default async function AdminProductsPage({
     query = query.eq('category_id', category);
   }
   if (search) {
-    query = query.or(`name.ilike.%${search}%,sku.ilike.%${search}%`);
+    const term = safeSearch(search);
+    if (term) query = query.or(`name.ilike.%${term}%,sku.ilike.%${term}%`);
   }
 
   const [productsRes, categoriesRes] = await Promise.all([
@@ -121,7 +117,7 @@ export default async function AdminProductsPage({
                             )}
                           </div>
                           <div>
-                            <p className="font-semibold text-stone-900">{p.name}</p>
+                            <p className="font-semibold text-stone-900">{p.name}{p.is_sample && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-amber-800">Sample</span>}</p>
                             <p className="text-[10px] text-stone-500">{p.unit || 'piece'}</p>
                           </div>
                         </div>

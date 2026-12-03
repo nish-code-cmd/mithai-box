@@ -203,7 +203,7 @@ export const CreateCouponSchema = z.object({
 
 export const NewsletterSignupSchema = z.object({
   email: EmailSchema,
-  consent: z.literal(true, { errorMap: () => ({ message: 'You must consent to subscribe' }) }),
+  consent: z.literal(true, { message: 'You must consent to subscribe' }),
   // Honeypot
   website: z.string().max(0).optional(),
 });

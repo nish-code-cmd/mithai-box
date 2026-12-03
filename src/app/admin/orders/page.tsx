@@ -1,8 +1,6 @@
 import React from 'react';
-import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { getAdminSession } from '@/lib/auth/session';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 import { Search } from 'lucide-react';
 
@@ -13,10 +11,6 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<{ status?: string; search?: string }>;
 }) {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
-  }
   const { status, search } = await searchParams;
 
   const adminClient = getAdminClient();
@@ -28,10 +22,10 @@ export default async function AdminOrdersPage({
     .limit(50);
 
   if (status && status !== 'all') {
-    query = query.eq('status', status as any);
+    query = query.eq('status', status);
   }
   if (search) {
-    query = query.or(`order_number.ilike.%${search}%`);
+    query = query.ilike('order_number', `%${search.replace(/[%,()*]/g, '')}%`);
   }
 
   const { data: ordersData } = await query;
@@ -61,7 +55,7 @@ export default async function AdminOrdersPage({
 
         <div className="flex items-center gap-2 text-xs text-stone-600 flex-wrap">
           <span>Filter:</span>
-          {['all', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((st) => (
+          {['all', 'pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((st) => (
             <Link
               key={st}
               href={st === 'all' ? '/admin/orders' : `/admin/orders?status=${st}`}
@@ -103,14 +97,14 @@ export default async function AdminOrdersPage({
                       {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="p-4">
-                      <p className="font-semibold text-stone-900">{o.profiles?.name || addr.name || 'Customer'}</p>
-                      <p className="text-[10px] text-stone-500">{o.profiles?.phone || addr.phone || ''}</p>
+                      <p className="font-semibold text-stone-900">{o.profiles?.name || addr.fullName || addr.name || addr.contact?.name || 'Customer'}</p>
+                      <p className="text-[10px] text-stone-500">{o.profiles?.phone || addr.phone || addr.contact?.phone || ''}</p>
                     </td>
                     <td className="p-4 text-stone-600">
                       {addr.city ? `${addr.city}, ${addr.state || ''}` : '—'}
                     </td>
-                    <td className="p-4 font-bold text-stone-900">₹{Number(o.total_amount).toLocaleString('en-IN')}</td>
-                    <td className="p-4 uppercase text-[10px] font-bold text-emerald-700">
+                    <td className="p-4 font-bold text-stone-900">₹{Number(o.grand_total).toLocaleString('en-IN')}</td>
+                    <td className={`p-4 uppercase text-[10px] font-bold ${o.payment_status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
                       {o.payment_status}
                     </td>
                     <td className="p-4">

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { organizationJsonLd, SITE_URL } from '@/lib/seo';
 import { BUSINESS } from '@/lib/constants';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: `${BUSINESS.brand} — Premium Mithai & Sweet Packaging`,
     template: `%s | ${BUSINESS.brand}`,
@@ -35,16 +37,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    url: 'https://www.mithaiboxes.com',
+    url: SITE_URL,
     siteName: BUSINESS.brand,
     title: `${BUSINESS.brand} — Premium Mithai & Sweet Packaging`,
     description:
       'Premium mithai boxes and packaging solutions. 40 years of manufacturing experience. Wholesale and customized packaging available.',
     images: [
       {
-        url: '/og-image.jpg',
-        width: 1200,
-        height: 630,
+        url: '/images/editorial/gift-boxes-table.jpg',
         alt: `${BUSINESS.brand} — Premium Packaging`,
       },
     ],
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: `${BUSINESS.brand} — Premium Mithai & Sweet Packaging`,
     description: 'Premium mithai boxes and packaging. 40 years manufacturing expertise.',
-    images: ['/og-image.jpg'],
+    images: ['/images/editorial/gift-boxes-table.jpg'],
   },
   verification: {},
 };
@@ -73,64 +73,7 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
-        {/* JSON-LD: Structured Data (Organization, WebSite & LocalBusiness) */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify([
-              {
-                '@context': 'https://schema.org',
-                '@type': 'Organization',
-                name: BUSINESS.brand,
-                alternateName: BUSINESS.manufacturer,
-                url: 'https://www.mithaiboxes.com',
-                logo: 'https://www.mithaiboxes.com/images/editorial/Gemini_Generated_Image_3w4lsp3w4lsp3w4l.png',
-                email: BUSINESS.email,
-                address: {
-                  '@type': 'PostalAddress',
-                  streetAddress: BUSINESS.address.line1,
-                  addressLocality: BUSINESS.address.city,
-                  addressRegion: BUSINESS.address.state,
-                  postalCode: BUSINESS.address.pincode,
-                  addressCountry: 'IN',
-                },
-                description:
-                  'Premium mithai boxes, sweet packaging, dry fruit boxes, and customized packaging manufacturer with 40 years of experience.',
-                foundingDate: '1984',
-                sameAs: ['https://www.mithaiboxes.com'],
-              },
-              {
-                '@context': 'https://schema.org',
-                '@type': 'WebSite',
-                url: 'https://www.mithaiboxes.com',
-                name: BUSINESS.brand,
-                potentialAction: {
-                  '@type': 'SearchAction',
-                  target: 'https://www.mithaiboxes.com/products?search={search_term_string}',
-                  'query-input': 'required name=search_term_string',
-                },
-              },
-              {
-                '@context': 'https://schema.org',
-                '@type': 'LocalBusiness',
-                name: `${BUSINESS.brand} by ${BUSINESS.manufacturer}`,
-                image: 'https://www.mithaiboxes.com/images/editorial/Gemini_Generated_Image_3w4lsp3w4lsp3w4l.png',
-                url: 'https://www.mithaiboxes.com',
-                email: BUSINESS.email,
-                address: {
-                  '@type': 'PostalAddress',
-                  streetAddress: BUSINESS.address.line1,
-                  addressLocality: BUSINESS.address.city,
-                  addressRegion: BUSINESS.address.state,
-                  postalCode: BUSINESS.address.pincode,
-                  addressCountry: 'IN',
-                },
-                priceRange: '₹₹',
-                openingHours: 'Mo-Sa 10:00-18:00',
-              },
-            ]),
-          }}
-        />
+        <JsonLd data={organizationJsonLd()} />
       </head>
       <body>{children}</body>
     </html>

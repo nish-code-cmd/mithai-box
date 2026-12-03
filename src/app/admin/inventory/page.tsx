@@ -17,11 +17,13 @@ export default function AdminInventoryPage() {
   const [adjustType, setAdjustType] = useState<'add' | 'subtract'>('add');
   const [adjustReason, setAdjustReason] = useState<string>('Received factory shipment');
   const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState('');
+  const [lowOnly, setLowOnly] = useState(false);
 
   const fetchInventory = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/inventory');
+      const res = await fetch(`/api/admin/inventory${new URLSearchParams(window.location.search).get('lowStock') === 'true' ? '?lowStock=true' : ''}`);
       const data = await res.json();
       if (data.success && data.data) {
         setInventories(data.data);
@@ -49,11 +51,13 @@ export default function AdminInventoryPage() {
   };
 
   useEffect(() => {
+    setLowOnly(new URLSearchParams(window.location.search).get('lowStock') === 'true');
     fetchInventory();
   }, []);
 
   const openAdjustModal = (inv: any, defaultType: 'add' | 'subtract' = 'add') => {
     setSelectedProduct(inv);
+    setAdjustError('');
     setAdjustType(defaultType);
     setAdjustQty(defaultType === 'add' ? 100 : 25);
     setAdjustReason(defaultType === 'add' ? 'Received factory shipment' : 'Damaged / rejected boxes');
@@ -81,9 +85,11 @@ export default function AdminInventoryPage() {
         setModalOpen(false);
         fetchInventory();
         if (activeTab === 'logs') fetchLogs();
+      } else {
+        setAdjustError(data.error || 'Stock adjustment failed');
       }
     } catch {
-      // ignore
+      setAdjustError('Network error. Please try again.');
     } finally {
       setAdjusting(false);
     }
@@ -142,7 +148,7 @@ export default function AdminInventoryPage() {
               <tbody className="divide-y divide-[#EDE4D6]">
                 {inventories.map((inv: any) => {
                   const available = inv.quantityOnHand - inv.quantityReserved;
-                  const isLow = available <= inv.lowStockThreshold;
+                  const isLow = Number(available) <= Number(inv.lowStockThreshold);
 
                   return (
                     <tr key={inv._id} className="hover:bg-[#FAF7F0] transition-colors">
@@ -262,6 +268,7 @@ export default function AdminInventoryPage() {
             </div>
 
             <form onSubmit={handleAdjustSubmit} className="space-y-4 text-xs">
+              {adjustError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800">{adjustError}</div>}
               <div>
                 <span className="text-stone-500 block mb-1">Product:</span>
                 <span className="font-bold text-stone-900 text-sm">{selectedProduct?.product?.name}</span>

@@ -3,7 +3,7 @@ import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getCustomerSession } from '@/lib/auth/session';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { ArrowLeft, MapPin, Calendar } from 'lucide-react';
+import { ArrowLeft, MapPin, Calendar, Truck, Printer, ExternalLink } from 'lucide-react';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, BUSINESS } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +57,9 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             </div>
 
             <div className="flex sm:flex-col items-center sm:items-end gap-2">
+              {order.payment_status === 'paid' && (
+                <Link href={`/account/orders/${order.id}/receipt`} target="_blank" className="inline-flex items-center gap-1.5 rounded-lg border border-[#EDE4D6] px-3 py-1 text-xs font-semibold text-stone-700 hover:bg-[#FAF7F0]"><Printer size={12} /> GST receipt</Link>
+              )}
               <span className={`text-xs px-3 py-1 rounded-full font-semibold ${ORDER_STATUS_COLORS[order.status] || 'bg-stone-100 text-stone-700'}`}>
                 {ORDER_STATUS_LABELS[order.status] || order.status}
               </span>
@@ -65,6 +68,23 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
               </span>
             </div>
           </div>
+
+          {/* Dispatch tracking */}
+          {(order.courier_name || order.tracking_number) ? (
+            <div className="py-6 border-b border-[#EDE4D6]">
+              <h2 className="font-display text-lg font-bold text-[#24211F] mb-3 flex items-center gap-2"><Truck size={18} className="text-[#681C2D]" /> Dispatch &amp; Tracking</h2>
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs text-stone-700 space-y-1">
+                <p><strong>Courier / Transporter:</strong> {order.courier_name || '—'}</p>
+                <p><strong>Tracking / LR number:</strong> <span className="font-mono">{order.tracking_number || '—'}</span></p>
+                {order.shipped_at && <p><strong>Shipped on:</strong> {new Date(order.shipped_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
+                {order.tracking_url && /^https?:\/\//i.test(order.tracking_url) && (
+                  <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#681C2D] px-3 py-1.5 font-semibold text-white hover:bg-[#8B2B3F]">Track shipment <ExternalLink size={12} /></a>
+                )}
+              </div>
+            </div>
+          ) : order.status === 'processing' || order.status === 'confirmed' ? (
+            <p className="py-4 text-xs text-stone-500 border-b border-[#EDE4D6]">Your order is being prepared. Tracking details will appear here once it is dispatched.</p>
+          ) : null}
 
           {/* Items */}
           <div className="py-6 border-b border-[#EDE4D6]">
@@ -91,10 +111,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
               <span>Subtotal</span>
               <span className="font-semibold text-stone-800">₹{Number(order.subtotal).toLocaleString('en-IN')}</span>
             </div>
-            {order.discount_amount > 0 && (
+            {Number(order.discount) > 0 && (
               <div className="flex justify-between text-emerald-700">
                 <span>Discount ({order.coupon_code})</span>
-                <span>-₹{Number(order.discount_amount).toLocaleString('en-IN')}</span>
+                <span>-₹{Number(order.discount).toLocaleString('en-IN')}</span>
               </div>
             )}
             <div className="flex justify-between">
@@ -107,7 +127,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             </div>
             <div className="pt-2 flex justify-between text-sm font-bold text-[#24211F]">
               <span>Grand Total</span>
-              <span className="font-display text-xl text-[#681C2D]">₹{Number(order.total_amount).toLocaleString('en-IN')}</span>
+              <span className="font-display text-xl text-[#681C2D]">₹{Number(order.grand_total).toLocaleString('en-IN')}</span>
             </div>
           </div>
 

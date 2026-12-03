@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
   return {
     title: `${category.name} Packaging Collection | ${BUSINESS.brand}`,
+    alternates: { canonical: `/categories/${slug}` },
     description: category.description || `Browse handcrafted ${category.name} by ${BUSINESS.manufacturer}, Mirzapur. Wholesale supply and custom printing.`,
   };
 }

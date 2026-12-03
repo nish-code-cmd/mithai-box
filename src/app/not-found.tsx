@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { ArrowLeft, Package, Home, ShoppingBag, PhoneCall } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
 
+export const metadata = { title: 'Page not found', robots: { index: false, follow: false } };
+
 export default function NotFound() {
   return (
     <div
@@ -42,7 +44,7 @@ export default function NotFound() {
           }}
         >
           <img
-            src="/images/editorial/Gemini_Generated_Image_3w4lsp3w4lsp3w4l.png"
+            src="/images/brand/logo-badge.webp"
             alt="Mithai Box Wala"
             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
           />

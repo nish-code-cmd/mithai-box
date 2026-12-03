@@ -1,50 +1,72 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { requireAdminAuth } from '@/lib/auth/session';
-import { BUSINESS } from '@/lib/constants';
+import { fail, ok } from '@/lib/api';
 
-export async function GET() {
-  try {
-    await requireAdminAuth();
-    const admin = getAdminClient();
-    const { data: settings } = await admin.from('settings').select('*');
+/** Keys the admin UI may write. Everything else is rejected. */
+const EDITABLE_KEYS = ['business_info', 'commerce_rules', 'dispatch_notice', 'branding_assets'] as const;
 
-    return NextResponse.json({
-      success: true,
-      data: settings && settings.length > 0 ? settings : [
-        { key: 'business_info', value: BUSINESS },
-        { key: 'shipping_rules', value: { dispatchDays: 2, minFreeShipping: 5000 } },
-        { key: 'tax_settings', value: { gstRate: 12, inclusive: false } },
-      ],
-    });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
-  }
+const CommerceRulesSchema = z.object({
+  free_shipping_threshold: z.coerce.number().min(0),
+  standard_shipping_charge: z.coerce.number().min(0),
+  gst_percent: z.coerce.number().min(0).max(100),
+});
+
+const BusinessInfoSchema = z
+  .object({
+    brand: z.string().max(120).optional(),
+    legal_entity: z.string().max(160).optional(),
+    gstin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'GSTIN format is invalid')
+      .optional()
+      .or(z.literal('')),
+    email: z.string().email().optional().or(z.literal('')),
+    address: z.string().max(400).optional(),
+  })
+  .passthrough();
+
+export async function GET(request: NextRequest) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
+  const { data, error } = await getAdminClient().from('settings').select('*');
+  if (error) return fail(error.message, 500);
+  return ok(data ?? []);
 }
 
 export async function PUT(request: NextRequest) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   try {
-    await requireAdminAuth(['superadmin', 'admin']);
-    const body = await request.json();
-    const { key, value } = body;
+    const body = await request.json().catch(() => null);
+    const key = body?.key as (typeof EDITABLE_KEYS)[number];
+    if (!EDITABLE_KEYS.includes(key)) return fail('This setting cannot be edited');
 
-    if (!key) {
-      return NextResponse.json({ success: false, error: 'Setting key is required' }, { status: 400 });
+    let value: unknown = body.value;
+    if (key === 'commerce_rules') {
+      const p = CommerceRulesSchema.safeParse(value);
+      if (!p.success) return fail(`${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message}`);
+      value = p.data;
+    } else if (key === 'business_info') {
+      const p = BusinessInfoSchema.safeParse(value);
+      if (!p.success) return fail(`${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message}`);
+      value = p.data;
+    } else if (JSON.stringify(value ?? null).length > 20_000) {
+      return fail('Setting value is too large');
     }
 
-    const admin = getAdminClient();
-    const { data: setting, error } = await admin
+    const { data, error } = await getAdminClient()
       .from('settings')
       .upsert({ key, value, updated_at: new Date().toISOString() })
       .select()
       .single();
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-    }
-
-    return NextResponse.json({ success: true, data: setting });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
+    if (error) return fail(error.message);
+    return ok(data);
+  } catch (err) {
+    console.error('[Admin Settings PUT]', err);
+    return fail('Internal server error', 500);
   }
 }

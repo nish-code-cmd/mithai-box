@@ -1,151 +1,105 @@
+/**
+ * Product images
+ * POST   — upload one image (multipart `image` or `file`), append to products.images
+ * PATCH  — { images: string[] } reorder / set cover (first = cover); must be a permutation of current images
+ * DELETE — { imageUrl } remove from Postgres AND delete the object from Supabase Storage
+ */
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminAuth } from '@/lib/auth/session';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-import path from 'path';
-import fs from 'fs/promises';
+import { deleteStorageObjects, uploadPublicImage, validateUpload } from '@/lib/storage';
+
+export const runtime = 'nodejs';
 
 type Params = { params: Promise<{ id: string }> };
+const MAX_IMAGES = 12;
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+async function loadImages(id: string): Promise<string[] | null> {
+  const { data } = await getAdminClient().from('products').select('images').eq('id', id).maybeSingle();
+  if (!data) return null;
+  return Array.isArray(data.images) ? data.images : [];
+}
 
-export async function POST(req: NextRequest, { params }: Params) {
-  try {
-    await requireAdminAuth(['admin', 'superadmin']);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Unauthorized';
-    return NextResponse.json({ error: msg }, { status: msg === 'FORBIDDEN' ? 403 : 401 });
-  }
-
+export async function POST(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   const { id } = await params;
 
   try {
-    const admin = getAdminClient();
+    const current = await loadImages(id);
+    if (!current) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    if (current.length >= MAX_IMAGES) return NextResponse.json({ error: `A product can have at most ${MAX_IMAGES} images` }, { status: 400 });
 
-    // Check product exists
-    const { data: product, error: fetchErr } = await admin
-      .from('products')
-      .select('id, images')
-      .eq('id', id)
-      .single();
+    const form = await request.formData();
+    const file = form.get('image') ?? form.get('file');
+    if (!(file instanceof File)) return NextResponse.json({ error: 'No image file provided' }, { status: 400 });
 
-    if (fetchErr || !product) {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
-    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const check = validateUpload({ declaredMime: file.type, size: file.size, bytes });
+    if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
 
-    const formData = await req.formData();
-    const file = formData.get('image') as File | null;
-
-    if (!file) {
-      return NextResponse.json({ error: 'No image file provided' }, { status: 400 });
-    }
-
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: 'Invalid file type. Allowed: jpeg, png, webp, avif' }, { status: 400 });
-    }
-
-    if (file.size > MAX_SIZE_BYTES) {
-      return NextResponse.json({ error: 'File too large. Max 10MB' }, { status: 400 });
-    }
-
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    const ext = file.type.split('/')[1] || 'jpg';
-    const filename = `${id}-${Date.now()}.${ext}`;
-    const storagePath = `products/${id}/${filename}`;
-
-    let imageUrl: string = '';
-
-    // 1. Try Supabase Storage upload
-    const { data: uploadData, error: uploadErr } = await admin.storage
-      .from('product-images')
-      .upload(storagePath, buffer, {
-        contentType: file.type,
-        upsert: true,
-      });
-
-    if (!uploadErr && uploadData) {
-      const { data: publicUrlData } = admin.storage
-        .from('product-images')
-        .getPublicUrl(storagePath);
-      imageUrl = publicUrlData.publicUrl;
-    } else {
-      // 2. Fallback to local storage if bucket is not yet created in Supabase Dashboard
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'products');
-      await fs.mkdir(uploadDir, { recursive: true });
-      await fs.writeFile(path.join(uploadDir, filename), buffer);
-      imageUrl = `/uploads/products/${filename}`;
-    }
-
-    // Append to product images array in Supabase
-    const currentImages = Array.isArray(product.images) ? product.images : [];
-    const updatedImages = [...currentImages, imageUrl];
-
-    const { error: updateErr } = await admin
-      .from('products')
-      .update({ images: updatedImages, updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    if (updateErr) {
+    const uploaded = await uploadPublicImage('product-images', `products/${id}`, Buffer.from(bytes));
+    const images = [...current, uploaded.url];
+    const { error } = await getAdminClient().from('products').update({ images, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) {
+      await deleteStorageObjects([uploaded.url]); // don't orphan the object
       return NextResponse.json({ error: 'Failed to update product images' }, { status: 500 });
     }
-
-    return NextResponse.json(
-      {
-        success: true,
-        image: {
-          url: imageUrl,
-          filename,
-        },
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({ success: true, image: { url: uploaded.url }, images }, { status: 201 });
   } catch (err) {
-    console.error('[Admin Product Images POST] Error:', err);
+    console.error('[Admin Product Images POST]', err);
+    return NextResponse.json({ error: 'Image upload failed' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
+  const { id } = await params;
+
+  try {
+    const body = await request.json().catch(() => null);
+    const next: unknown = body?.images;
+    if (!Array.isArray(next) || next.some((u) => typeof u !== 'string')) {
+      return NextResponse.json({ error: 'images must be an array of URLs' }, { status: 400 });
+    }
+    const current = await loadImages(id);
+    if (!current) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+
+    const same = next.length === current.length && [...next].sort().join('\n') === [...current].sort().join('\n');
+    if (!same) return NextResponse.json({ error: 'images must contain exactly the product\'s current images' }, { status: 400 });
+
+    const { error } = await getAdminClient().from('products').update({ images: next, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true, images: next });
+  } catch (err) {
+    console.error('[Admin Product Images PATCH]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: Params) {
-  try {
-    await requireAdminAuth(['admin', 'superadmin']);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Unauthorized';
-    return NextResponse.json({ error: msg }, { status: msg === 'FORBIDDEN' ? 403 : 401 });
-  }
-
+export async function DELETE(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   const { id } = await params;
 
   try {
-    const body = await req.json();
-    const { imageUrl } = body;
+    const body = await request.json().catch(() => null);
+    const imageUrl: unknown = body?.imageUrl;
+    if (typeof imageUrl !== 'string' || !imageUrl) return NextResponse.json({ error: 'imageUrl is required' }, { status: 400 });
 
-    if (!imageUrl) {
-      return NextResponse.json({ error: 'imageUrl is required' }, { status: 400 });
-    }
+    const current = await loadImages(id);
+    if (!current) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    if (!current.includes(imageUrl)) return NextResponse.json({ error: 'Image not found on this product' }, { status: 404 });
 
-    const admin = getAdminClient();
-    const { data: product } = await admin
-      .from('products')
-      .select('images')
-      .eq('id', id)
-      .single();
+    const images = current.filter((u) => u !== imageUrl);
+    const { error } = await getAdminClient().from('products').update({ images, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    if (!product) {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
-    }
-
-    const currentImages = Array.isArray(product.images) ? product.images : [];
-    const filteredImages = currentImages.filter((img: string) => img !== imageUrl);
-
-    await admin
-      .from('products')
-      .update({ images: filteredImages, updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    return NextResponse.json({ success: true });
+    await deleteStorageObjects([imageUrl]);
+    return NextResponse.json({ success: true, images });
   } catch (err) {
-    console.error('[Admin Product Images DELETE] Error:', err);
+    console.error('[Admin Product Images DELETE]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

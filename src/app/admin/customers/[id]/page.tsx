@@ -1,9 +1,8 @@
 import React from 'react';
-import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { getAdminSession } from '@/lib/auth/session';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { ArrowLeft, User, Phone, Mail, MapPin, ShoppingCart, Calendar, ShieldCheck } from 'lucide-react';
+import CustomerStatusToggle from '@/components/admin/CustomerStatusToggle';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -13,16 +12,11 @@ export default async function CustomerDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
-  }
-
   const { id } = await params;
   const adminClient = getAdminClient();
 
   const [profileRes, ordersRes, addressesRes] = await Promise.all([
-    adminClient.from('profiles').select('*').eq('id', id).single(),
+    adminClient.from('profiles').select('*').eq('id', id).maybeSingle(),
     adminClient.from('orders').select('*').eq('user_id', id).order('created_at', { ascending: false }),
     adminClient.from('addresses').select('*').eq('user_id', id).order('is_default', { ascending: false }),
   ]);
@@ -46,7 +40,7 @@ export default async function CustomerDetailPage({
 
   const totalSpent = orders
     .filter((o: any) => o.payment_status === 'paid')
-    .reduce((sum: number, o: any) => sum + (o.total_amount || 0), 0);
+    .reduce((sum: number, o: any) => sum + (o.grand_total || 0), 0);
 
   return (
     <div className="p-6 sm:p-10 space-y-6 max-w-7xl mx-auto w-full">
@@ -71,6 +65,7 @@ export default async function CustomerDetailPage({
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 text-stone-700 uppercase">
                 {customer.role}
               </span>
+              {customer.role === 'customer' && <CustomerStatusToggle id={customer.id} isActive={customer.is_active} />}
             </div>
             <div className="flex flex-wrap gap-4 text-xs text-stone-500 mt-2">
               <span className="flex items-center gap-1.5"><Mail size={13} /> {customer.email || '—'}</span>
@@ -122,7 +117,7 @@ export default async function CustomerDetailPage({
                       <td className="p-4 text-stone-500">
                         {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </td>
-                      <td className="p-4 font-bold text-stone-900">₹{(o.total_amount || 0).toLocaleString('en-IN')}</td>
+                      <td className="p-4 font-bold text-stone-900">₹{(o.grand_total || 0).toLocaleString('en-IN')}</td>
                       <td className="p-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${o.payment_status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
                           {o.payment_status}

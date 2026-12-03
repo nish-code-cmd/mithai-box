@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { MapPin, Mail, Clock, FileText, ArrowRight, Loader2, CheckCircle2, AlertCircle, Factory, ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
 
 const FOOTER_LINKS = {
-  products: [
+  Products: [
     { label: 'Mithai Boxes', href: '/categories/mithai-boxes' },
     { label: 'Dry Fruit Boxes', href: '/categories/dry-fruit-boxes' },
     { label: 'Chocolate Boxes', href: '/categories/chocolate-boxes' },
@@ -14,386 +15,126 @@ const FOOTER_LINKS = {
     { label: 'Cake Boxes', href: '/categories/cake-boxes' },
     { label: 'Corporate Gifting', href: '/corporate-gifting' },
   ],
-  company: [
+  Company: [
     { label: 'About Us', href: '/about' },
     { label: 'Wholesale', href: '/wholesale' },
     { label: 'Custom Packaging', href: '/custom-packaging' },
     { label: 'Contact Us', href: '/contact' },
     { label: 'All Products', href: '/products' },
   ],
-  policies: [
+  Policies: [
     { label: 'Privacy Policy', href: '/privacy-policy' },
     { label: 'Terms & Conditions', href: '/terms' },
     { label: 'Shipping Policy', href: '/shipping-policy' },
     { label: 'Return Policy', href: '/returns-policy' },
   ],
-};
+} as const;
 
-function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      style={{
-        display: 'block',
-        fontSize: 13,
-        color: 'rgba(237,228,214,0.65)',
-        textDecoration: 'none',
-        paddingTop: 5,
-        paddingBottom: 5,
-        transition: 'color 0.15s',
-      }}
-      className="footer-link"
-    >
-      {children}
-    </Link>
-  );
-}
+const TRUST = [
+  { icon: Factory, title: 'Direct manufacturer', text: 'Factory pricing, Mirzapur' },
+  { icon: ShieldCheck, title: 'Food-grade materials', text: 'Safe for sweets and dry fruit' },
+  { icon: Truck, title: 'Pan-India dispatch', text: 'Bulk and single orders' },
+  { icon: BadgeCheck, title: 'GST invoice', text: 'B2B-ready billing' },
+];
 
 export function Footer() {
   const year = new Date().getFullYear();
-  const [newsletterEmail, setNewsletterEmail] = useState('');
-  const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const [newsletterMsg, setNewsletterMsg] = useState('');
+  const [email, setEmail] = useState('');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [msg, setMsg] = useState('');
 
-  const handleNewsletter = async (e: React.FormEvent) => {
+  const subscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setNewsletterStatus('loading');
+    if (!email.trim() || status === 'loading') return;
+    setStatus('loading');
     try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: newsletterEmail.trim().toLowerCase() }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setNewsletterStatus('success');
-        setNewsletterMsg('Thank you for subscribing!');
-        setNewsletterEmail('');
-      } else {
-        setNewsletterStatus('error');
-        setNewsletterMsg(data.error || 'Failed to subscribe. Please try again.');
-      }
+      const res = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim().toLowerCase() }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) { setStatus('success'); setMsg('Thank you for subscribing!'); setEmail(''); }
+      else { setStatus('error'); setMsg(data.error || 'Could not subscribe. Please try again.'); }
     } catch {
-      setNewsletterStatus('error');
-      setNewsletterMsg('Something went wrong. Please try again.');
+      setStatus('error'); setMsg('Network error. Please try again.');
     }
   };
 
   return (
-    <footer role="contentinfo" style={{ background: '#1A1714', color: '#EDE4D6' }}>
+    <footer className="relative isolate overflow-hidden bg-[#160810] text-[#EDE4D6]">
+      {/* Photographic backdrop under a deep gradient */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/images/brand/hero-showcase-800.webp" alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-[0.10]" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#160810_0%,rgba(22,8,16,0.93)_40%,#160810_100%)]" />
+      <div aria-hidden className="absolute -top-px inset-x-0 -z-10 h-px bg-gradient-to-r from-transparent via-[#C6A46A]/70 to-transparent" />
 
-      {/* Pre-footer CTA Strip */}
-      <div style={{
-        background: 'linear-gradient(135deg, #4A1420 0%, #681C2D 50%, #8B2B3F 100%)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        {/* Dot pattern */}
-        <div style={{
-          position: 'absolute', inset: 0, opacity: 0.05, pointerEvents: 'none',
-          backgroundImage: 'radial-gradient(#B8955A 1px, transparent 1px)',
-          backgroundSize: '20px 20px',
-        }} />
-        <div style={{
-          maxWidth: 1280,
-          margin: '0 auto',
-          padding: '48px 24px',
-          position: 'relative',
-          zIndex: 1,
-        }}>
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 24,
-          }}>
-            <div style={{ textAlign: 'center' }}>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                marginBottom: 10,
-              }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#B8955A', letterSpacing: '.1em', textTransform: 'uppercase' }}>
-                  ✦ B2B &amp; Wholesale
-                </span>
-              </div>
-              <p style={{
-                fontFamily: "'Cormorant Garamond', Georgia, serif",
-                fontSize: 'clamp(20px, 4vw, 28px)',
-                fontWeight: 600,
-                color: '#fff',
-                margin: '0 0 8px',
-                lineHeight: 1.3,
-              }}>
-                Ready to elevate your packaging?
-              </p>
-              <p style={{ fontSize: 14, color: 'rgba(237,228,214,0.7)', margin: 0 }}>
-                Contact us for wholesale pricing and custom box orders.
-              </p>
+      {/* Trust strip */}
+      <div className="border-b border-white/10">
+        <ul className="mx-auto grid max-w-[1344px] grid-cols-2 gap-6 px-4 py-9 sm:px-6 lg:grid-cols-4 lg:px-8">
+          {TRUST.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex items-center gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C6A46A]/30 bg-[#C6A46A]/10 text-[#E3C88F]"><Icon size={20} aria-hidden /></span>
+              <span className="text-sm leading-snug"><strong className="block font-semibold text-white">{title}</strong><span className="text-white/55">{text}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mx-auto grid max-w-[1344px] gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8">
+        {/* Brand + contact */}
+        <div className="lg:col-span-4">
+          <Link href="/" className="inline-flex items-center gap-3" aria-label={`${BUSINESS.brand} home`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/brand/logo-badge.webp" alt="" width={52} height={52} className="h-13 w-13 rounded-xl border border-[#C6A46A]/40 object-contain" />
+            <span>
+              <span className="block font-display text-xl font-bold text-white">{BUSINESS.brand}</span>
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by {BUSINESS.manufacturer} · Est. 1984</span>
+            </span>
+          </Link>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">{BUSINESS.tagline}</p>
+          <address className="mt-6 space-y-3 text-sm not-italic text-white/70">
+            <p className="flex items-start gap-3"><MapPin size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.address.full}</p>
+            <p className="flex items-start gap-3"><Mail size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><a href={`mailto:${BUSINESS.email}`} className="transition hover:text-white">{BUSINESS.email}</a></p>
+            <p className="flex items-start gap-3"><Clock size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.officeHours}</p>
+            <p className="flex items-start gap-3"><FileText size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />GSTIN: {BUSINESS.gstin}</p>
+          </address>
+        </div>
+
+        {/* Links */}
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-5">
+          {Object.entries(FOOTER_LINKS).map(([title, links]) => (
+            <div key={title}>
+              <h2 className="mb-4 text-[11px] font-bold uppercase tracking-[0.16em] text-[#C6A46A]">{title}</h2>
+              <ul className="space-y-2.5">
+                {links.map((l) => (
+                  <li key={l.href}><Link href={l.href} className="text-sm text-white/65 transition-colors duration-200 hover:text-white">{l.label}</Link></li>
+                ))}
+              </ul>
             </div>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <Link
-                href="/wholesale"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '12px 24px',
-                  borderRadius: 12,
-                  fontWeight: 600,
-                  fontSize: 14,
-                  color: '#fff',
-                  textDecoration: 'none',
-                  background: 'linear-gradient(135deg,#B8955A,#CBA96E)',
-                  boxShadow: '0 4px 16px rgba(184,149,90,.35)',
-                  transition: 'transform .2s, box-shadow .2s',
-                }}
-              >
-                Request Bulk Quote →
-              </Link>
-              <Link
-                href="/contact"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '12px 24px',
-                  borderRadius: 12,
-                  fontWeight: 600,
-                  fontSize: 14,
-                  color: '#EDE4D6',
-                  textDecoration: 'none',
-                  border: '2px solid rgba(237,228,214,0.25)',
-                  transition: 'background .2s',
-                }}
-              >
-                Contact Us
-              </Link>
+          ))}
+        </nav>
+
+        {/* Newsletter */}
+        <div className="lg:col-span-3">
+          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#C6A46A]">Stay updated</h2>
+          <p className="text-sm leading-relaxed text-white/65">Festive offers, new arrivals and bulk deal alerts, straight to your inbox.</p>
+          <form onSubmit={subscribe} noValidate className="mt-4">
+            <label htmlFor="newsletter-email" className="sr-only">Email address</label>
+            <div className="flex overflow-hidden rounded-xl border border-white/15 bg-white/[0.06] transition focus-within:border-[#C6A46A] focus-within:ring-4 focus-within:ring-[#C6A46A]/15">
+              <input id="newsletter-email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => { setEmail(e.target.value); if (status !== 'idle') setStatus('idle'); }} placeholder="Your email address" className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-white outline-none placeholder:text-white/40" />
+              <button type="submit" disabled={status === 'loading'} aria-label="Subscribe" className="inline-flex w-12 shrink-0 items-center justify-center bg-gradient-to-br from-[#C6A46A] to-[#E3C88F] text-[#2D0B13] transition hover:brightness-110 disabled:opacity-70">
+                {status === 'loading' ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <ArrowRight size={18} aria-hidden />}
+              </button>
             </div>
-          </div>
+            <div aria-live="polite" className="min-h-6">
+              {status === 'success' && <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-300"><CheckCircle2 size={14} aria-hidden />{msg}</p>}
+              {status === 'error' && <p className="mt-2 flex items-center gap-1.5 text-xs text-rose-300"><AlertCircle size={14} aria-hidden />{msg}</p>}
+            </div>
+          </form>
         </div>
       </div>
 
-      {/* Main Footer Body */}
-      <div style={{
-        maxWidth: 1280,
-        margin: '0 auto',
-        padding: '64px 24px 40px',
-      }}>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 48,
-        }}>
-
-          {/* Brand Column */}
-          <div style={{ gridColumn: 'span 1' }}>
-            {/* Logo */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <div style={{
-                width: 44,
-                height: 44,
-                borderRadius: 10,
-                overflow: 'hidden',
-                background: '#681C2D',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                border: '1px solid rgba(184,149,90,0.4)',
-              }}>
-                <img
-                  src="/images/editorial/Gemini_Generated_Image_3w4lsp3w4lsp3w4l.png"
-                  alt="Mithai Box Wala Official Logo"
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                />
-              </div>
-              <div>
-                <div style={{
-                  fontFamily: "'Cormorant Garamond', Georgia, serif",
-                  fontSize: 17,
-                  fontWeight: 600,
-                  color: '#FAF7F0',
-                  lineHeight: 1.2,
-                }}>
-                  {BUSINESS.brand}
-                </div>
-                <div style={{ fontSize: 9, color: '#B8955A', letterSpacing: '.1em', textTransform: 'uppercase', fontWeight: 600 }}>
-                  by {BUSINESS.manufacturer} · Est. 1984
-                </div>
-              </div>
-            </div>
-
-            <p style={{ fontSize: 13, color: 'rgba(237,228,214,0.6)', lineHeight: 1.7, marginBottom: 20 }}>
-              {BUSINESS.tagline}
-            </p>
-
-            {/* Trust badges */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {[
-                { icon: '📍', text: `${BUSINESS.address.city}, ${BUSINESS.address.state}` },
-                { icon: '✉️', text: BUSINESS.email },
-                { icon: '🏢', text: `GSTIN: ${BUSINESS.gstin}` },
-                { icon: '🕐', text: 'Mon–Sat, 10 AM – 6 PM IST' },
-              ].map(({ icon, text }) => (
-                <div key={text} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                  <span style={{ fontSize: 12, lineHeight: 1, marginTop: 1 }}>{icon}</span>
-                  <span style={{ fontSize: 12, color: 'rgba(237,228,214,0.55)', lineHeight: 1.5 }}>{text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Products Column */}
-          <div>
-            <h4 style={{
-              fontSize: 10,
-              fontWeight: 700,
-              color: '#B8955A',
-              letterSpacing: '.1em',
-              textTransform: 'uppercase',
-              marginBottom: 16,
-              margin: '0 0 16px',
-            }}>
-              Products
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {FOOTER_LINKS.products.map(link => (
-                <FooterLink key={link.href} href={link.href}>{link.label}</FooterLink>
-              ))}
-            </div>
-          </div>
-
-          {/* Company Column */}
-          <div>
-            <h4 style={{
-              fontSize: 10,
-              fontWeight: 700,
-              color: '#B8955A',
-              letterSpacing: '.1em',
-              textTransform: 'uppercase',
-              margin: '0 0 16px',
-            }}>
-              Company
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {FOOTER_LINKS.company.map(link => (
-                <FooterLink key={link.href} href={link.href}>{link.label}</FooterLink>
-              ))}
-            </div>
-          </div>
-
-          {/* Policies Column */}
-          <div>
-            <h4 style={{
-              fontSize: 10,
-              fontWeight: 700,
-              color: '#B8955A',
-              letterSpacing: '.1em',
-              textTransform: 'uppercase',
-              margin: '0 0 16px',
-            }}>
-              Policies
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {FOOTER_LINKS.policies.map(link => (
-                <FooterLink key={link.href} href={link.href}>{link.label}</FooterLink>
-              ))}
-            </div>
-
-            {/* Newsletter */}
-            <div style={{ marginTop: 28 }}>
-              <h4 style={{
-                fontSize: 10,
-                fontWeight: 700,
-                color: '#B8955A',
-                letterSpacing: '.1em',
-                textTransform: 'uppercase',
-                margin: '0 0 12px',
-              }}>
-                Stay Updated
-              </h4>
-              <p style={{ fontSize: 12, color: 'rgba(237,228,214,0.55)', marginBottom: 12, lineHeight: 1.5 }}>
-                Festive offers, new arrivals &amp; bulk deal alerts.
-              </p>
-              <form
-                onSubmit={handleNewsletter}
-                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-              >
-                <input
-                  type="email"
-                  value={newsletterEmail}
-                  onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Your email address"
-                  required
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    border: '1.5px solid rgba(237,228,214,0.15)',
-                    background: 'rgba(255,255,255,0.05)',
-                    color: '#EDE4D6',
-                    fontSize: 13,
-                    outline: 'none',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={newsletterStatus === 'loading'}
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    border: 'none',
-                    background: 'linear-gradient(135deg,#681C2D,#8B2B3F)',
-                    color: '#FAF7F0',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: newsletterStatus === 'loading' ? 'not-allowed' : 'pointer',
-                    letterSpacing: '.05em',
-                    transition: 'opacity .15s',
-                  }}
-                >
-                  {newsletterStatus === 'loading' ? 'Subscribing…' : 'Subscribe'}
-                </button>
-                {newsletterStatus === 'success' && (
-                  <p style={{ fontSize: 12, color: '#4ADE80', margin: '4px 0 0' }}>
-                    ✓ {newsletterMsg}
-                  </p>
-                )}
-                {newsletterStatus === 'error' && (
-                  <p style={{ fontSize: 12, color: '#F87171', margin: '4px 0 0' }}>
-                    ✕ {newsletterMsg}
-                  </p>
-                )}
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Bar */}
-      <div style={{
-        borderTop: '1px solid rgba(237,228,214,0.08)',
-        padding: '20px 24px',
-      }}>
-        <div style={{
-          maxWidth: 1280,
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 8,
-          textAlign: 'center',
-        }}>
-          <p style={{ fontSize: 12, color: 'rgba(237,228,214,0.4)', margin: 0 }}>
-            © {year} {BUSINESS.brand} · {BUSINESS.manufacturer}, {BUSINESS.address.city} · All rights reserved.
-          </p>
-          <p style={{ fontSize: 11, color: 'rgba(237,228,214,0.3)', margin: 0 }}>
-            Made with ❤️ in India · 40 years of packaging excellence · GSTIN: {BUSINESS.gstin}
-          </p>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-[1344px] flex-col items-center justify-between gap-2 px-4 py-6 text-center text-xs text-white/45 sm:px-6 md:flex-row md:text-left lg:px-8">
+          <p>© {year} {BUSINESS.brand} · {BUSINESS.manufacturer}, {BUSINESS.address.city} · All rights reserved.</p>
+          <p>Made in India · 40 years of packaging excellence · <Link href="/admin/login" className="underline underline-offset-4 transition hover:text-white">Staff login</Link></p>
         </div>
       </div>
     </footer>

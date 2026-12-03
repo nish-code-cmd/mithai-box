@@ -1,367 +1,135 @@
 /**
- * Order Service
- * Creates and manages orders with immutable snapshots.
+ * Order service (Supabase PostgreSQL).
+ * Creates orders from server-priced lines and finalises payment idempotently.
  */
-
-import { connectDB } from '@/lib/db/connect';
-import { Order, Payment, Cart, Coupon } from '@/models';
-import { calculateCart, reserveInventory, deductInventory, releaseInventoryReservation } from './cart.service';
-import { createRazorpayOrder, verifyPaymentSignature } from '@/lib/payments/razorpay';
-import { sendOrderConfirmationEmail } from '@/lib/email';
-import mongoose from 'mongoose';
 import { nanoid } from 'nanoid';
+import { getAdminClient } from '@/lib/supabase/admin';
+import type { CartCalculation } from './cart.service';
 
-interface CheckoutData {
-  cartId: string;
-  userId?: string;
-  contact: {
-    name: string;
-    email: string;
-    phone: string;
-  };
-  shippingAddress: {
-    fullName: string;
-    phone: string;
-    addressLine1: string;
-    addressLine2?: string;
-    city: string;
-    state: string;
-    pincode: string;
-    country: string;
-  };
-  billingAddress?: {
-    fullName: string;
-    phone: string;
-    addressLine1: string;
-    addressLine2?: string;
-    city: string;
-    state: string;
-    pincode: string;
-    country: string;
-  };
-  couponCode?: string;
+export { isValidOrderStatusTransition } from '@/lib/pricing';
+
+export function generateOrderNumber(date: Date = new Date()): string {
+  const ymd = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
+  return `MB-${ymd}-${nanoid(6).toUpperCase()}`;
 }
 
-export interface CheckoutResult {
-  success: boolean;
-  orderId?: string;
-  orderNumber?: string;
-  razorpayOrderId?: string;
-  amount?: number;
-  currency?: string;
-  error?: string;
-  validationErrors?: string[];
+export interface CreateOrderInput {
+  userId: string | null;
+  calculation: CartCalculation;
+  shippingAddress: Record<string, unknown>;
+  razorpayOrderId: string | null;
+  orderNumber: string;
+  customerNotes?: string | null;
 }
 
-function generateOrderNumber(): string {
-  const date = new Date();
-  const dateStr = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-  const random = nanoid(6).toUpperCase();
-  return `MB-${dateStr}-${random}`;
-}
+export async function createPendingOrder(input: CreateOrderInput): Promise<{ id: string; order_number: string } | null> {
+  const admin = getAdminClient();
+  const c = input.calculation;
+  const { data: order, error } = await admin
+    .from('orders')
+    .insert({
+      order_number: input.orderNumber,
+      user_id: input.userId,
+      status: 'pending',
+      payment_status: 'pending',
+      payment_method: 'razorpay',
+      razorpay_order_id: input.razorpayOrderId,
+      subtotal: c.subtotal,
+      discount: c.discount,
+      gst_amount: c.gstAmount,
+      shipping_charge: c.shippingCharge,
+      grand_total: c.grandTotal,
+      coupon_code: c.couponCode ?? null,
+      shipping_address: input.shippingAddress,
+      customer_notes: input.customerNotes ?? null,
+    })
+    .select('id, order_number')
+    .single();
 
-/**
- * Initiate checkout: validate cart, create order, create Razorpay order.
- * Returns Razorpay order ID for client to open payment modal.
- */
-export async function initiateCheckout(data: CheckoutData): Promise<CheckoutResult> {
-  await connectDB();
-
-  // 1. Calculate cart server-side
-  const calculation = await calculateCart(data.cartId, data.couponCode);
-
-  if (!calculation.isValid || calculation.errors.length > 0) {
-    return {
-      success: false,
-      error: 'Cart validation failed',
-      validationErrors: calculation.errors,
-    };
+  if (error || !order) {
+    console.error('[Order] insert failed', error?.message);
+    return null;
   }
 
-  if (calculation.items.length === 0) {
-    return { success: false, error: 'Cart is empty' };
-  }
-
-  // 2. Reserve inventory atomically
-  const inventoryResult = await reserveInventory(
-    calculation.items.map((i) => ({
-      productId: i.productId,
-      variantId: i.variantId,
-      quantity: i.quantity,
+  const { error: itemsError } = await admin.from('order_items').insert(
+    c.items.map((l) => ({
+      order_id: order.id,
+      product_id: l.productId,
+      product_name: l.name,
+      product_sku: l.sku,
+      product_image: l.image,
+      quantity: l.quantity,
+      unit_price: l.unitPrice,
+      total_price: l.lineTotal,
+      gst_percent: l.gstPercent,
     }))
   );
-
-  if (!inventoryResult.success) {
-    return {
-      success: false,
-      error: inventoryResult.failedItem ?? 'Inventory reservation failed',
-    };
+  if (itemsError) {
+    console.error('[Order] items insert failed', itemsError.message);
+    await admin.from('orders').delete().eq('id', order.id);
+    return null;
   }
-
-  // 3. Create order document (pending_payment)
-  const orderNumber = generateOrderNumber();
-
-  const order = await Order.create({
-    orderNumber,
-    user: data.userId ? new mongoose.Types.ObjectId(data.userId) : undefined,
-    customerSnapshot: {
-      name: data.contact.name,
-      email: data.contact.email,
-      phone: data.contact.phone,
-    },
-    shippingAddressSnapshot: data.shippingAddress,
-    billingAddressSnapshot: data.billingAddress ?? data.shippingAddress,
-    items: calculation.items.map((i) => ({
-      product: new mongoose.Types.ObjectId(i.productId),
-      ...(i.variantId ? { variant: new mongoose.Types.ObjectId(i.variantId) } : {}),
-      snapshot: {
-        name: i.name,
-        sku: i.sku,
-        imageUrl: i.imageUrl,
-        moq: i.moq,
-      },
-      quantity: i.quantity,
-      unitPrice: i.unitPrice,
-      totalPrice: i.totalPrice,
-    })),
-    subtotal: calculation.subtotal,
-    discountAmount: calculation.discountAmount,
-    couponCode: calculation.couponCode,
-    taxLines: calculation.taxLines,
-    taxTotal: calculation.taxTotal,
-    shippingLines: [],
-    shippingTotal: calculation.shippingTotal,
-    grandTotal: calculation.grandTotal,
-    status: 'pending_payment',
-    statusHistory: [{ status: 'pending_payment', timestamp: new Date() }],
-    paymentStatus: 'pending',
-    guestEmail: !data.userId ? data.contact.email : undefined,
-  });
-
-  // 4. Create Razorpay order server-side
-  let razorpayOrder;
-  try {
-    razorpayOrder = await createRazorpayOrder({
-      amount: Math.round(calculation.grandTotal * 100), // Convert to paise
-      currency: 'INR',
-      receipt: orderNumber,
-      notes: {
-        orderId: order._id.toString(),
-        orderNumber,
-        customerEmail: data.contact.email,
-      },
-    });
-  } catch (err) {
-    // Roll back: release inventory reservation and cancel order
-    await releaseInventoryReservation(
-      calculation.items.map((i) => ({
-        productId: i.productId,
-        variantId: i.variantId,
-        quantity: i.quantity,
-      }))
-    );
-    await Order.findByIdAndUpdate(order._id, {
-      status: 'cancelled',
-      $push: { statusHistory: { status: 'cancelled', timestamp: new Date(), note: 'Payment provider order creation failed' } },
-    });
-    return {
-      success: false,
-      error: 'Payment initialization failed. Please try again.',
-    };
-  }
-
-  // 5. Store Razorpay order ID in our order
-  await Order.findByIdAndUpdate(order._id, {
-    razorpayOrderId: razorpayOrder.id,
-  });
-
-  // 6. Create pending payment record
-  await Payment.create({
-    order: order._id,
-    razorpayOrderId: razorpayOrder.id,
-    amount: razorpayOrder.amount,
-    currency: razorpayOrder.currency,
-    status: 'pending',
-  });
-
-  return {
-    success: true,
-    orderId: order._id.toString(),
-    orderNumber,
-    razorpayOrderId: razorpayOrder.id,
-    amount: razorpayOrder.amount,
-    currency: razorpayOrder.currency,
-  };
+  return order;
 }
 
 /**
- * Verify payment and confirm order.
- * MUST be called server-side — never trust client for payment confirmation.
+ * Mark an order paid exactly once: confirms the order, deducts stock atomically (with audit log),
+ * bumps coupon usage and clears the buyer's cart. Safe to call repeatedly (webhook + client verify).
  */
-export async function confirmPayment(data: {
-  orderId: string;
-  razorpayOrderId: string;
+export async function markOrderPaid(opts: {
+  orderId?: string;
+  razorpayOrderId?: string;
   razorpayPaymentId: string;
-  razorpaySignature: string;
-  userId?: string;
-}): Promise<{ success: boolean; error?: string }> {
-  await connectDB();
+}): Promise<{ ok: boolean; alreadyPaid?: boolean; error?: string; order?: { id: string; order_number: string; grand_total: number; user_id: string | null } }> {
+  const admin = getAdminClient();
+  let q = admin.from('orders').select('id, order_number, grand_total, user_id, payment_status, coupon_code, razorpay_order_id');
+  if (opts.orderId) q = q.eq('id', opts.orderId);
+  else if (opts.razorpayOrderId) q = q.eq('razorpay_order_id', opts.razorpayOrderId);
+  else return { ok: false, error: 'Order reference required' };
 
-  // 1. Find the order
-  const order = await Order.findById(data.orderId);
-  if (!order) {
-    return { success: false, error: 'Order not found' };
+  const { data: order } = await q.maybeSingle();
+  if (!order) return { ok: false, error: 'Order not found' };
+  if (opts.razorpayOrderId && order.razorpay_order_id !== opts.razorpayOrderId) {
+    return { ok: false, error: 'Payment does not belong to this order' };
   }
+  const summary = { id: order.id, order_number: order.order_number, grand_total: Number(order.grand_total), user_id: order.user_id };
+  if (order.payment_status === 'paid') return { ok: true, alreadyPaid: true, order: summary };
 
-  // 2. Verify order ownership (prevent unauthorized confirmation)
-  if (data.userId && order.user && order.user.toString() !== data.userId) {
-    return { success: false, error: 'Access denied' };
-  }
+  // Claim: only the request that flips pending -> paid performs the side effects.
+  const { data: claimed } = await admin
+    .from('orders')
+    .update({
+      payment_status: 'paid',
+      status: 'confirmed',
+      razorpay_payment_id: opts.razorpayPaymentId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', order.id)
+    .neq('payment_status', 'paid')
+    .select('id')
+    .maybeSingle();
+  if (!claimed) return { ok: true, alreadyPaid: true, order: summary };
 
-  // 3. Check order is in pending_payment status
-  if (order.status !== 'pending_payment') {
-    // Idempotency: if already confirmed, return success
-    if (order.status === 'confirmed') {
-      return { success: true };
-    }
-    return { success: false, error: `Order cannot be confirmed in status: ${order.status}` };
-  }
-
-  // 4. Verify Razorpay order ID matches
-  if (order.razorpayOrderId !== data.razorpayOrderId) {
-    return { success: false, error: 'Payment verification failed' };
-  }
-
-  // 5. CRITICAL: Verify payment signature server-side
-  let signatureValid: boolean;
-  try {
-    signatureValid = verifyPaymentSignature(
-      data.razorpayOrderId,
-      data.razorpayPaymentId,
-      data.razorpaySignature
-    );
-  } catch {
-    return { success: false, error: 'Payment verification error' };
-  }
-
-  if (!signatureValid) {
-    // Update payment record as failed
-    await Payment.findOneAndUpdate(
-      { razorpayOrderId: data.razorpayOrderId },
-      { status: 'failed', failureReason: 'Invalid signature' }
-    );
-    return { success: false, error: 'Payment verification failed. Invalid signature.' };
-  }
-
-  // 6. Update order and payment atomically
-  const session = await mongoose.startSession();
-  try {
-    await session.withTransaction(async () => {
-      // Update payment record
-      await Payment.findOneAndUpdate(
-        { razorpayOrderId: data.razorpayOrderId },
-        {
-          razorpayPaymentId: data.razorpayPaymentId,
-          razorpaySignature: data.razorpaySignature,
-          status: 'captured',
-          capturedAt: new Date(),
-        },
-        { session }
-      );
-
-      // Confirm order
-      await Order.findByIdAndUpdate(
-        data.orderId,
-        {
-          status: 'confirmed',
-          paymentStatus: 'paid',
-          $push: {
-            statusHistory: {
-              status: 'confirmed',
-              timestamp: new Date(),
-              note: `Payment captured: ${data.razorpayPaymentId}`,
-            },
-          },
-        },
-        { session }
-      );
-
-      // Deduct inventory (convert reserved → actual deduction)
-      for (const item of order.items) {
-        await deductInventory(
-          [{ productId: item.product.toString(), quantity: item.quantity }],
-          session
-        );
-      }
-
-      // Increment coupon usage
-      if (order.couponCode) {
-        await Coupon.findOneAndUpdate(
-          { code: order.couponCode },
-          { $inc: { usedCount: 1 } },
-          { session }
-        );
-      }
+  const { data: items } = await admin.from('order_items').select('product_id, quantity').eq('order_id', order.id);
+  for (const it of items ?? []) {
+    if (!it.product_id) continue;
+    const { data: ok } = await admin.rpc('decrement_stock', {
+      p_product_id: it.product_id,
+      p_qty: it.quantity,
+      p_reason: `Order ${order.order_number}`,
+      p_actor: 'system',
     });
-
-    // 7. Send confirmation email (outside transaction)
-    try {
-      const shippingAddr = order.shippingAddressSnapshot;
-      const addressStr = [
-        shippingAddr.addressLine1,
-        shippingAddr.addressLine2,
-        `${shippingAddr.city}, ${shippingAddr.state} - ${shippingAddr.pincode}`,
-        shippingAddr.country,
-      ]
-        .filter(Boolean)
-        .join(', ');
-
-      await sendOrderConfirmationEmail(order.customerSnapshot.email, {
-        orderNumber: order.orderNumber,
-        customerName: order.customerSnapshot.name,
-        grandTotal: order.grandTotal,
-        items: order.items.map((i) => ({
-          name: i.snapshot.name,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-        })),
-        shippingAddress: addressStr,
-      });
-    } catch (emailErr) {
-      // Email failure is non-critical — order is confirmed regardless
-      console.error('[Order Service] Failed to send confirmation email:', emailErr);
+    if (ok === false) {
+      // Paid but short on stock: flag for the admin instead of failing the customer's payment.
+      await admin.from('orders').update({ admin_notes: `Stock shortfall for product ${it.product_id} — review before dispatch.` }).eq('id', order.id);
     }
-
-    // 8. Clear cart
-    await Cart.findOneAndUpdate(
-      { user: order.user ?? null },
-      { $set: { items: [], couponCode: null } }
-    );
-
-    return { success: true };
-  } catch (err) {
-    console.error('[Order Service] Payment confirmation failed:', err);
-    return { success: false, error: 'Order confirmation failed. Please contact support.' };
-  } finally {
-    await session.endSession();
   }
-}
 
-/**
- * Order state machine — valid transitions.
- */
-const VALID_TRANSITIONS: Record<string, string[]> = {
-  pending_payment: ['confirmed', 'cancelled'],
-  confirmed: ['processing', 'cancelled'],
-  processing: ['packed', 'cancelled'],
-  packed: ['shipped'],
-  shipped: ['delivered'],
-  delivered: ['refund_pending'],
-  cancelled: [],
-  refund_pending: ['refunded', 'confirmed'],
-  refunded: [],
-};
+  if (order.coupon_code) {
+    const { data: cp } = await admin.from('coupons').select('used_count').eq('code', order.coupon_code).maybeSingle();
+    if (cp) await admin.from('coupons').update({ used_count: Number(cp.used_count ?? 0) + 1 }).eq('code', order.coupon_code);
+  }
+  if (order.user_id) await admin.from('cart_items').delete().eq('user_id', order.user_id);
 
-export function isValidOrderStatusTransition(from: string, to: string): boolean {
-  return (VALID_TRANSITIONS[from] ?? []).includes(to);
+  return { ok: true, order: summary };
 }

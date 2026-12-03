@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Heart, ShoppingBag, Eye, Package, Star, Sparkles } from 'lucide-react';
-import { motion } from 'framer-motion';
+import Reveal from '@/components/ui/Reveal';
 import { useCartStore } from '@/features/cart/store';
 
 export interface ProductCardProps {
@@ -86,14 +86,23 @@ export function ProductCard({ product, animationDelay = 0, priority = false }: P
   const handleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setWishlisted((w) => !w);
+    const next = !wishlisted;
+    setWishlisted(next); // optimistic
     try {
-      await fetch('/api/wishlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId }),
+      const res = await fetch(next ? '/api/wishlist' : `/api/wishlist?productId=${encodeURIComponent(productId)}`, {
+        method: next ? 'POST' : 'DELETE',
+        headers: next ? { 'Content-Type': 'application/json' } : undefined,
+        body: next ? JSON.stringify({ productId }) : undefined,
       });
-    } catch { /* noop */ }
+      if (res.status === 401) {
+        setWishlisted(false);
+        window.location.href = `/auth/login?returnUrl=${encodeURIComponent(window.location.pathname)}`;
+      } else if (!res.ok) {
+        setWishlisted(!next);
+      }
+    } catch {
+      setWishlisted(!next);
+    }
   };
 
   const discountPct =
@@ -102,12 +111,10 @@ export function ProductCard({ product, animationDelay = 0, priority = false }: P
       : null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, delay: animationDelay / 1000, ease: [0.22, 1, 0.36, 1] }}
-      onHoverStart={() => setHovered(true)}
-      onHoverEnd={() => setHovered(false)}
+    <Reveal delay={Math.min(animationDelay, 400)} className="h-full">
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       className="product-card group relative bg-white rounded-2xl overflow-hidden flex flex-col"
       style={{
         border: hovered ? '1.5px solid #B8955A' : '1.5px solid #EDE4D6',
@@ -276,6 +283,7 @@ export function ProductCard({ product, animationDelay = 0, priority = false }: P
           </button>
         </div>
       </div>
-    </motion.div>
+    </div>
+    </Reveal>
   );
 }

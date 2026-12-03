@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import Reveal from '@/components/ui/Reveal';
 import { Crown, Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
 
@@ -18,11 +18,8 @@ export function CelebrationCallout() {
       <div className="site-container relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           {/* Visual Showcase (Secondary Reference Image) */}
-          <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
+          <Reveal
+            direction="left"
             className="lg:col-span-6 relative"
           >
             <div
@@ -38,7 +35,7 @@ export function CelebrationCallout() {
                 style={{ background: '#3A0D18' }}
               >
                 <img
-                  src="/images/editorial/Gemini_Generated_Image_jbsl4ljbsl4ljbsl.png"
+                  src="/images/brand/hero-showcase.webp"
                   alt="Mithai Box Wala Premium Packaging Standard"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
@@ -59,14 +56,12 @@ export function CelebrationCallout() {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </Reveal>
 
           {/* Editorial Content */}
-          <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
+          <Reveal
+            direction="right"
+            delay={120}
             className="lg:col-span-6 space-y-6"
           >
             <div
@@ -133,7 +128,7 @@ export function CelebrationCallout() {
                 <span>View Wedding Boxes</span>
               </Link>
             </div>
-          </motion.div>
+          </Reveal>
         </div>
       </div>
     </section>

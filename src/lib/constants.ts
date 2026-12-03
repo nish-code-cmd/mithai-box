@@ -75,6 +75,7 @@ export const SHIPPING_POLICY = {
 
 // Order status display labels
 export const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending: 'Awaiting Payment',
   pending_payment: 'Awaiting Payment',
   confirmed: 'Order Confirmed',
   processing: 'Processing',
@@ -87,6 +88,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
 };
 
 export const ORDER_STATUS_COLORS: Record<string, string> = {
+  pending: 'text-amber-600 bg-amber-50',
   pending_payment: 'text-amber-600 bg-amber-50',
   confirmed: 'text-blue-600 bg-blue-50',
   processing: 'text-indigo-600 bg-indigo-50',

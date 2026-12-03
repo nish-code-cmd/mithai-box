@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { calculateEffectivePrice, normalizeTiers, tierSavingsPercent } from '@/lib/pricing';
 import { useRouter } from 'next/navigation';
 import {
   ShoppingBag, Zap, Heart, Check, Share2, HelpCircle,
@@ -8,19 +9,22 @@ import {
 } from 'lucide-react';
 import { useCartStore } from '@/features/cart/store';
 import Link from 'next/link';
+import { ImageLightbox } from '@/components/product/ImageLightbox';
 
 interface ProductDetailClientProps {
   product: any;
   inventory: any;
+  variants?: { id: string; title: string; capacity: string | null; color: string | null; stock: number }[];
 }
 
-export function ProductDetailClient({ product, inventory }: ProductDetailClientProps) {
+export function ProductDetailClient({ product, inventory, variants = [] }: ProductDetailClientProps) {
   const router = useRouter();
   const { addItem } = useCartStore();
 
   const productId = product.id || product._id;
   const basePrice = Number(product.basePrice ?? product.base_price ?? 0);
-  const salePrice = product.salePrice ?? product.wholesale_price;
+  // Same pricing rules as the server (base price + bulk slabs) so the price shown is the price charged.
+  const tiers = normalizeTiers(product.bulk_pricing_tiers ?? product.bulkPricingTiers);
   const moq = Number(product.moq ?? product.min_order_qty ?? 1);
   const stock = product.stock ?? inventory?.quantity ?? 100;
 
@@ -33,20 +37,27 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
   const [quantity, setQuantity] = useState(moq);
   const [activeTab, setActiveTab] = useState<'specs' | 'pricing' | 'shipping'>('specs');
   const [copied, setCopied] = useState(false);
+  const [lightbox, setLightbox] = useState(false);
+  const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
+  const [wishlisted, setWishlisted] = useState(false);
+
+  const toggleWishlist = async () => {
+    const next = !wishlisted;
+    setWishlisted(next);
+    try {
+      const res = await fetch(next ? '/api/wishlist' : `/api/wishlist?productId=${encodeURIComponent(productId)}`, {
+        method: next ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: next ? JSON.stringify({ productId }) : undefined,
+      });
+      if (res.status === 401) { setWishlisted(false); router.push(`/auth/login?returnUrl=${encodeURIComponent(`/products/${product.slug}`)}`); return; }
+      if (!res.ok) throw new Error();
+      (window as any).__showToast?.(next ? 'Saved to your wishlist' : 'Removed from wishlist', 'success');
+    } catch { setWishlisted(!next); (window as any).__showToast?.('Could not update wishlist', 'error'); }
+  };
 
   // Calculate tier price if applicable
-  const getUnitPrice = (qty: number) => {
-    let effective = salePrice ?? basePrice;
-    if (product.bulkPricingTiers && product.bulkPricingTiers.length > 0) {
-      const applicable = [...product.bulkPricingTiers]
-        .sort((a, b) => b.minQty - a.minQty)
-        .find((tier) => qty >= tier.minQty);
-      if (applicable) {
-        effective = applicable.pricePerUnit;
-      }
-    }
-    return effective;
-  };
+  const getUnitPrice = (qty: number) => calculateEffectivePrice(basePrice, qty, tiers);
 
   const currentUnitPrice = getUnitPrice(quantity);
   const currentTotal = currentUnitPrice * quantity;
@@ -86,13 +97,23 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Gallery */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="relative aspect-square bg-[#FAF7F0] border border-[#EDE4D6] rounded-xl overflow-hidden flex items-center justify-center">
+          <div
+            className="relative aspect-square bg-[#FAF7F0] border border-[#EDE4D6] rounded-xl overflow-hidden flex items-center justify-center"
+            onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
+            onMouseLeave={() => setZoom(null)}
+          >
             {images[selectedImage]?.url ? (
-              <img
-                src={images[selectedImage].url}
-                alt={images[selectedImage].altText || product.name}
-                className="w-full h-full object-cover object-center"
-              />
+              <button type="button" onClick={() => setLightbox(true)} aria-label="Open image full screen" className="block h-full w-full cursor-zoom-in">
+                <img
+                  src={images[selectedImage].url}
+                  alt={images[selectedImage].altText || `${product.name} — image ${selectedImage + 1}`}
+                  width={1200}
+                  height={1200}
+                  fetchPriority="high"
+                  className="h-full w-full object-cover object-center transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none"
+                  style={zoom ? { transform: 'scale(1.6)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
+                />
+              </button>
             ) : (
               <div className="text-center p-8 text-stone-400">
                 <span className="font-display text-2xl text-stone-300 block mb-1">Mithai Box Wala</span>
@@ -100,7 +121,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
               </div>
             )}
 
-            {product.isCustomizable && (
+            {(product.is_customizable ?? product.isCustomizable) && (
               <div className="absolute top-4 left-4 bg-[#B8955A] text-white text-xs font-semibold px-2.5 py-1 rounded shadow-sm">
                 Custom Logo Printing Available
               </div>
@@ -114,11 +135,13 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
                 <button
                   key={idx}
                   onClick={() => setSelectedImage(idx)}
+                  aria-label={`Show image ${idx + 1}`}
+                  aria-pressed={selectedImage === idx}
                   className={`w-20 h-20 rounded-lg overflow-hidden border-2 flex-shrink-0 transition-all ${
                     selectedImage === idx ? 'border-[#681C2D] shadow-md' : 'border-[#EDE4D6] opacity-75 hover:opacity-100'
                   }`}
                 >
-                  <img src={img.url} alt="" className="w-full h-full object-cover" />
+                  <img src={img.url} alt={`${product.name} thumbnail ${idx + 1}`} loading="lazy" width={80} height={80} className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -130,7 +153,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#B8955A] uppercase tracking-wider">
-                {product.category?.name || 'Sweet Packaging'}
+                {(product.categories?.name ?? product.category?.name) || 'Sweet Packaging'}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -150,7 +173,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
             <div className="flex items-center gap-4 text-xs text-stone-500">
               <span>SKU: <strong className="text-stone-700">{product.sku}</strong></span>
               <span>•</span>
-              <span>MOQ: <strong className="text-stone-700">{product.moq} {product.unit || 'pcs'}</strong></span>
+              <span>MOQ: <strong className="text-stone-700">{moq} {product.unit || 'pcs'}</strong></span>
               <span>•</span>
               <span className="text-emerald-700 font-semibold flex items-center gap-1">
                 <Check size={14} /> Ready for Dispatch
@@ -164,9 +187,9 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
                   <span className="font-display text-3xl font-bold text-[#681C2D]">
                     ₹{currentUnitPrice.toLocaleString('en-IN')}
                   </span>
-                  {product.salePrice && product.salePrice < product.basePrice && (
+                  {Number(product.mrp) > basePrice && (
                     <span className="text-sm text-stone-400 line-through">
-                      ₹{product.basePrice.toLocaleString('en-IN')}
+                      ₹{Number(product.mrp).toLocaleString('en-IN')}
                     </span>
                   )}
                   <span className="text-xs text-stone-500">/ {product.unit || 'piece'}</span>
@@ -187,23 +210,23 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
             {/* Quantity Selector */}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-[#24211F] block">
-                Quantity (Minimum Order: {product.moq})
+                Quantity (Minimum Order: {moq})
               </label>
               <div className="flex items-center gap-4">
                 <div className="flex items-center border border-[#EDE4D6] rounded-lg bg-white overflow-hidden">
                   <button
-                    onClick={() => setQuantity((q) => Math.max(product.moq || 1, q - 10))}
+                    onClick={() => setQuantity((q) => Math.max(moq, q - 10))}
                     className="px-3.5 py-2 text-stone-600 hover:bg-[#FAF7F0] font-bold transition-colors"
                   >
                     -
                   </button>
                   <input
                     type="number"
-                    min={product.moq || 1}
+                    min={moq}
                     value={quantity}
                     onChange={(e) => {
                       const val = parseInt(e.target.value, 10);
-                      setQuantity(isNaN(val) ? product.moq : Math.max(product.moq, val));
+                      setQuantity(isNaN(val) ? moq : Math.max(moq, val));
                     }}
                     className="w-20 text-center text-sm font-bold border-x border-[#EDE4D6] py-2 focus:outline-none"
                   />
@@ -215,7 +238,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
                   </button>
                 </div>
 
-                {product.bulkPricingTiers && product.bulkPricingTiers.length > 0 && (
+                {tiers.length > 0 && (
                   <span className="text-xs text-[#B8955A] font-medium flex items-center gap-1">
                     <Sparkles size={14} /> Volume pricing applied
                   </span>
@@ -223,10 +246,37 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
               </div>
             </div>
 
+            {variants.length > 0 && (
+              <div className="rounded-lg border border-[#EDE4D6] bg-[#FAF7F0] p-3 text-xs">
+                <p className="mb-1.5 font-semibold text-[#24211F]">Also available in</p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {variants.map((v) => (
+                    <li key={v.id} className={`rounded-full border px-2.5 py-1 ${v.stock > 0 ? 'border-[#EDE4D6] bg-white text-stone-700' : 'border-stone-200 bg-stone-100 text-stone-400 line-through'}`}>{v.title}{v.capacity && v.capacity !== v.title ? ` · ${v.capacity}` : ''}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-stone-500">To order a specific option, add a note in <Link href={`/wholesale`} className="font-semibold text-[#681C2D] underline">a quote request</Link>.</p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className={`font-semibold ${Number(stock) === 0 ? 'text-rose-600' : Number(stock) <= Number(product.low_stock_threshold ?? 15) ? 'text-amber-600' : 'text-emerald-700'}`}>
+                {Number(stock) === 0 ? 'Out of stock' : Number(stock) <= Number(product.low_stock_threshold ?? 15) ? `Only ${stock} left — order soon` : 'In stock · ready to dispatch'}
+              </span>
+              {(product.is_customizable ?? product.isCustomizable) && (
+                <a href={`/custom-packaging?product=${encodeURIComponent(product.slug)}`} className="font-semibold text-[#681C2D] underline-offset-2 hover:underline">
+                  Request Custom Branding →
+                </a>
+              )}
+            </div>
+
+            <button type="button" onClick={toggleWishlist} aria-pressed={wishlisted} className="inline-flex items-center gap-2 text-xs font-semibold text-[#681C2D] transition hover:text-[#4A1420]">
+              <Heart size={16} fill={wishlisted ? 'currentColor' : 'none'} aria-hidden /> {wishlisted ? 'Saved to wishlist' : 'Add to wishlist'}
+            </button>
+
             {/* CTAs */}
             <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
-                onClick={handleAddToCart}
+                onClick={handleAddToCart} disabled={Number(stock) === 0}
                 className="w-full py-3.5 px-6 border-2 border-[#681C2D] text-[#681C2D] hover:bg-[#681C2D] hover:text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200"
               >
                 <ShoppingBag size={18} />
@@ -234,7 +284,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
               </button>
 
               <button
-                onClick={handleBuyNow}
+                onClick={handleBuyNow} disabled={Number(stock) === 0}
                 className="w-full py-3.5 px-6 bg-[#681C2D] hover:bg-[#8B2B3F] text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all duration-200"
               >
                 <Zap size={18} />
@@ -264,7 +314,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
               >
                 Box Specifications
               </button>
-              {product.bulkPricingTiers?.length > 0 && (
+              {tiers.length > 0 && (
                 <button
                   onClick={() => setActiveTab('pricing')}
                   className={`pb-2 transition-colors border-b-2 ${
@@ -300,6 +350,24 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
                     <span className="font-semibold">{product.compartments} Compartments</span>
                   </div>
                 )}
+                {product.finishes?.length > 0 && (
+                  <div className="flex justify-between py-1 border-b border-stone-100">
+                    <span className="text-stone-500">Finish:</span>
+                    <span className="font-semibold">{product.finishes.join(', ')}</span>
+                  </div>
+                )}
+                {product.board_gsm && (
+                  <div className="flex justify-between py-1 border-b border-stone-100">
+                    <span className="text-stone-500">Board thickness:</span>
+                    <span className="font-semibold">{product.board_gsm} GSM</span>
+                  </div>
+                )}
+                {product.is_food_grade && (
+                  <div className="flex justify-between py-1 border-b border-stone-100">
+                    <span className="text-stone-500">Food safety:</span>
+                    <span className="font-semibold">Food-grade</span>
+                  </div>
+                )}
                 {product.materials?.length > 0 && (
                   <div className="flex justify-between py-1 border-b border-stone-100">
                     <span className="text-stone-500">Material:</span>
@@ -319,7 +387,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
               </div>
             )}
 
-            {activeTab === 'pricing' && product.bulkPricingTiers && (
+            {activeTab === 'pricing' && tiers.length > 0 && (
               <div className="overflow-x-auto text-xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -329,13 +397,23 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
                     </tr>
                   </thead>
                   <tbody>
-                    {product.bulkPricingTiers.map((tier: any, i: number) => (
-                      <tr key={i} className="border-b border-[#EDE4D6]">
+                    {tiers.map((tier: any, i: number) => (
+                      <tr
+                        key={i}
+                        onClick={() => setQuantity(Math.max(tier.minQty, moq))}
+                        title="Click to set this quantity"
+                        className={`cursor-pointer border-b border-[#EDE4D6] transition-colors hover:bg-[#FAF7F0] ${currentUnitPrice === tier.pricePerUnit ? 'bg-[#B8955A]/10' : ''}`}
+                      >
                         <td className="p-2">
                           {tier.minQty} {tier.maxQty ? `– ${tier.maxQty}` : '+'} units
                         </td>
                         <td className="p-2 font-bold text-[#681C2D]">
                           ₹{tier.pricePerUnit.toLocaleString('en-IN')}
+                          {tierSavingsPercent(basePrice, tier.pricePerUnit) > 0 && (
+                            <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              Save {tierSavingsPercent(basePrice, tier.pricePerUnit)}%
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -355,6 +433,7 @@ export function ProductDetailClient({ product, inventory }: ProductDetailClientP
           </div>
         </div>
       </div>
+      {lightbox && images[selectedImage]?.url && <ImageLightbox images={images} index={selectedImage} onIndex={setSelectedImage} onClose={() => setLightbox(false)} />}
     </div>
   );
 }

@@ -1,57 +1,52 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { requireAdminAuth } from '@/lib/auth/session';
+import { fail, ok } from '@/lib/api';
+import { signedArtworkUrl } from '@/lib/storage';
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(
-  _request: NextRequest,
-  { params }: Params
-) {
-  try {
-    await requireAdminAuth();
-    const { id } = await params;
-    const admin = getAdminClient();
+const UpdateSchema = z.object({
+  status: z.enum(['new', 'contacted', 'quoted', 'closed']).optional(),
+  admin_notes: z.string().trim().max(4000).nullable().optional(),
+});
 
-    const { data: enquiry, error } = await admin
-      .from('wholesale_enquiries')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle();
-
-    if (error || !enquiry) {
-      return NextResponse.json({ success: false, error: 'Enquiry not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, data: enquiry });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
-  }
+/** Resolve the stored artwork reference to a downloadable URL (private bucket => short-lived signed URL). */
+async function withArtworkLink<T extends { artwork_url?: string | null }>(row: T) {
+  if (!row.artwork_url) return { ...row, artwork_download_url: null as string | null };
+  if (/^https?:\/\//i.test(row.artwork_url)) return { ...row, artwork_download_url: row.artwork_url };
+  return { ...row, artwork_download_url: await signedArtworkUrl(row.artwork_url) };
 }
 
-export async function PUT(
-  request: NextRequest,
-  { params }: Params
-) {
-  try {
-    await requireAdminAuth();
-    const { id } = await params;
-    const body = await request.json();
+export async function GET(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
+  const { id } = await params;
+  const { data, error } = await getAdminClient().from('wholesale_enquiries').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return fail('Enquiry not found', 404);
+  return ok(await withArtworkLink(data));
+}
 
-    const admin = getAdminClient();
-    const { data: enquiry, error } = await admin
+export async function PUT(request: NextRequest, { params }: Params) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
+  try {
+    const { id } = await params;
+    const parsed = UpdateSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid input');
+    if (Object.keys(parsed.data).length === 0) return fail('Nothing to update');
+
+    const { data, error } = await getAdminClient()
       .from('wholesale_enquiries')
-      .update(body)
+      .update({ ...parsed.data, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()
       .single();
-
-    if (error || !enquiry) {
-      return NextResponse.json({ success: false, error: 'Enquiry not found or update failed' }, { status: 400 });
-    }
-
-    return NextResponse.json({ success: true, data: enquiry });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Unauthorized' }, { status: 401 });
+    if (error || !data) return fail('Enquiry not found or update failed');
+    return ok(await withArtworkLink(data));
+  } catch (err) {
+    console.error('[Admin Enquiry PUT]', err);
+    return fail('Internal server error', 500);
   }
 }

@@ -566,3 +566,111 @@ input:focus, select:focus, textarea:focus {
     display: none;
   }
 }
+
+/* ─────────────────────────────────────────────
+   SCROLL REVEAL (GPU: opacity + transform only)
+   Visible by default; <Reveal> hides below-the-fold items after hydration.
+   ───────────────────────────────────────────── */
+.reveal {
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+.reveal[data-reveal='pending'] { opacity: 0; will-change: opacity, transform; }
+.reveal--up[data-reveal='pending']    { transform: translate3d(0, 22px, 0); }
+.reveal--left[data-reveal='pending']  { transform: translate3d(-28px, 0, 0); }
+.reveal--right[data-reveal='pending'] { transform: translate3d(28px, 0, 0); }
+.reveal[data-reveal='in'] { opacity: 1; transform: none; will-change: auto; }
+
+/* Above-the-fold entrance: pure CSS so it runs on first paint, not after hydration (better LCP). */
+.hero-in { animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both; }
+.hero-in-right { animation: heroInRight 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both; }
+@keyframes heroInRight { from { opacity: 0; transform: translate3d(32px, 0, 0); } to { opacity: 1; transform: none; } }
+
+/* ─────────────────────────────────────────────
+   LOADING SKELETONS (reserve space → no layout shift)
+   ───────────────────────────────────────────── */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--beige);
+  border-radius: 0.75rem;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: skeletonSweep 1.4s ease-in-out infinite;
+}
+@keyframes skeletonSweep { to { transform: translateX(100%); } }
+
+/* Smooth, GPU-friendly interactive lift for cards and buttons */
+.lift { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.25s ease; }
+.lift:hover { transform: translate3d(0, -4px, 0); box-shadow: var(--shadow-lg); }
+.press { transition: transform 0.15s ease; }
+.press:active { transform: scale(0.97); }
+
+/* ───────── Premium polish layer ───────── */
+html { scroll-padding-top: 104px; -webkit-text-size-adjust: 100%; }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+
+@keyframes pageIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+.page-enter { animation: pageIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Refined scrollbar */
+@supports (scrollbar-color: auto) { html { scrollbar-color: #C6A46A #FAF7EF; scrollbar-width: thin; } }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #FAF7EF; }
+::-webkit-scrollbar-thumb { background: #D9C7A0; border-radius: 10px; border: 2px solid #FAF7EF; }
+::-webkit-scrollbar-thumb:hover { background: #C6A46A; }
+
+/* Consistent, smooth interactive feedback */
+@layer base { a, button, [role='tab'], input, select, textarea { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 180ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } }
+button:not(:disabled):active, a[class*='rounded']:active { transform: scale(0.985); }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid #681B2D; outline-offset: 2px; border-radius: 6px; }
+
+/* Footer links: gold underline slides in */
+footer a { position: relative; text-decoration: none; }
+footer ul a::after { content: ''; position: absolute; left: 0; bottom: -2px; height: 1px; width: 100%; background: #C6A46A; transform: scaleX(0); transform-origin: left; transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+footer ul a:hover::after { transform: scaleX(1); }
+
+/* Images fade up softly once decoded */
+img { image-rendering: auto; }
+img[loading='lazy'] { animation: pageIn 500ms ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, img[loading='lazy'] { animation: none; }
+  button:not(:disabled):active { transform: none; }
+}
+
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+
+/* ───────── Home hero motion ───────── */
+@keyframes heroRise { from { opacity: 0; transform: translate3d(0, 26px, 0); } to { opacity: 1; transform: none; } }
+@keyframes heroImageIn { from { opacity: 0; transform: translate3d(0, 30px, 0) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes heroBob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -9px, 0); } }
+@keyframes heroShine { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes heroScroll { 0% { opacity: 0; transform: translateY(-4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(10px); } }
+.hero-rise { animation: heroRise 700ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.hero-image-in { animation: heroImageIn 900ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both; }
+.hero-bob { animation: heroBob 6s ease-in-out infinite; animation-delay: var(--d, 0ms); }
+.hero-shine-text { background-size: 200% 100%; animation: heroShine 6s linear infinite; }
+.hero-scroll-dot { animation: heroScroll 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise, .hero-image-in, .hero-bob, .hero-shine-text, .hero-scroll-dot { animation: none !important; opacity: 1; transform: none; }
+}
+
+/* ───────── Hero slider ───────── */
+@keyframes heroZoom { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes heroProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.hero-slide .hero-item { opacity: 0; }
+.hero-slide[data-active='true'] .hero-item { animation: heroRise 850ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+.hero-slide[data-active='true'] .hero-kenburns { animation: heroZoom 9s ease-out both; }
+.hero-progress { animation-name: heroProgress; animation-timing-function: linear; animation-fill-mode: both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide .hero-item { opacity: 1; animation: none !important; }
+  .hero-slide[data-active='true'] .hero-kenburns { animation: none; }
+}

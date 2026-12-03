@@ -1,57 +1,47 @@
 /**
  * Admin Products API
- * GET /api/admin/products — list all products (including inactive)
- * POST /api/admin/products — create new product
- * Protected: admin + superadmin only
+ * GET  /api/admin/products — list (incl. inactive), search + category + active filters
+ * POST /api/admin/products — create
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
-
-async function requireAdmin(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: profile } = await supabase
-    .from('profiles').select('role').eq('id', user.id).single();
-
-  if (!profile || !['admin', 'superadmin'].includes(profile.role)) return null;
-  return user;
-}
+import { AdminProductSchema, parsePaging, safeSearch } from '@/lib/api';
+import { normalizeTiers } from '@/lib/pricing';
 
 export async function GET(request: NextRequest) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   try {
-    const supabase = await createClient();
-    const user = await requireAdmin(supabase);
-    if (!user) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const sp = new URL(request.url).searchParams;
+    const { page, limit, from, to } = parsePaging(sp);
+    const search = sp.get('search');
+    const category = sp.get('category');
+    const status = sp.get('status'); // active | inactive
 
-    const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
-    const offset = (page - 1) * limit;
-    const search = searchParams.get('search');
-
-    const admin = getAdminClient();
-    let query = admin
+    let query = getAdminClient()
       .from('products')
       .select('*, categories(name, slug)', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+      .range(from, to);
 
     if (search) {
-      query = query.or(`name.ilike.%${search}%,sku.ilike.%${search}%`);
+      const s = safeSearch(search);
+      if (s) query = query.or(`name.ilike.%${s}%,sku.ilike.%${s}%`);
     }
+    if (category) query = query.eq('category_id', category);
+    if (status === 'active') query = query.eq('is_active', true);
+    if (status === 'inactive') query = query.eq('is_active', false);
 
     const { data, error, count } = await query;
-
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     return NextResponse.json({
-      products: data || [],
-      total: count || 0,
+      products: data ?? [],
+      total: count ?? 0,
       page,
       limit,
-      totalPages: Math.ceil((count || 0) / limit),
+      totalPages: Math.ceil((count ?? 0) / limit),
     });
   } catch (err) {
     console.error('[Admin Products GET]', err);
@@ -60,47 +50,23 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const g = await guardAdmin(request);
+  if (!g.ok) return g.response;
   try {
-    const supabase = await createClient();
-    const user = await requireAdmin(supabase);
-    if (!user) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-
-    const body = await request.json();
-    const {
-      name, slug, description, category_id, base_price, mrp, wholesale_price,
-      min_order_qty, unit, sku, images, tags, is_active, is_featured,
-      is_new_arrival, is_bestseller, stock, low_stock_threshold,
-      gst_percent, hsn_code, weight_grams,
-    } = body;
-
-    if (!name || !slug || !base_price) {
-      return NextResponse.json(
-        { error: 'name, slug and base_price are required' },
-        { status: 400 }
-      );
+    const body = await request.json().catch(() => null);
+    const parsed = AdminProductSchema.safeParse(body);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return NextResponse.json({ error: `${issue?.path.join('.') || 'input'}: ${issue?.message}` }, { status: 400 });
     }
+    const input = parsed.data;
+    const row = { ...input, bulk_pricing_tiers: normalizeTiers(input.bulk_pricing_tiers) };
 
-    const admin = getAdminClient();
-    const { data, error } = await admin
-      .from('products')
-      .insert({
-        name, slug, description, category_id, base_price, mrp, wholesale_price,
-        min_order_qty: min_order_qty || 1, unit, sku, images: images || [],
-        tags: tags || [], is_active: is_active !== false, is_featured: !!is_featured,
-        is_new_arrival: !!is_new_arrival, is_bestseller: !!is_bestseller,
-        stock: stock || 100, low_stock_threshold: low_stock_threshold || 15,
-        gst_percent, hsn_code, weight_grams,
-      })
-      .select()
-      .single();
-
+    const { data, error } = await getAdminClient().from('products').insert(row).select().single();
     if (error) {
-      if (error.code === '23505') {
-        return NextResponse.json({ error: 'Product slug or SKU already exists' }, { status: 409 });
-      }
+      if (error.code === '23505') return NextResponse.json({ error: 'Product slug or SKU already exists' }, { status: 409 });
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-
     return NextResponse.json({ product: data }, { status: 201 });
   } catch (err) {
     console.error('[Admin Products POST]', err);

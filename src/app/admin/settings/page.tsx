@@ -1,17 +1,11 @@
 import React from 'react';
-import { redirect } from 'next/navigation';
-import { getAdminSession } from '@/lib/auth/session';
 import { BUSINESS } from '@/lib/constants';
+import CommerceRulesForm from '@/components/admin/CommerceRulesForm';
 import { Building2, ShieldCheck, Truck, Mail, MapPin } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminSettingsPage() {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
-  }
-
   return (
     <div className="p-6 sm:p-10 space-y-8 max-w-5xl mx-auto w-full">
       <div>
@@ -89,6 +83,8 @@ export default async function AdminSettingsPage() {
             <p className="text-xs text-stone-500">Dispatch timelines and billing rules</p>
           </div>
         </div>
+
+        <CommerceRulesForm />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs text-stone-700">
           <div className="p-4 bg-[#FAF7F0] rounded-xl border border-[#EDE4D6]">

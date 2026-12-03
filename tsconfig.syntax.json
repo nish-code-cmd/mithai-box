@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "noCheck": true
+    "incremental": false
   },
   "include": [
     "next-env.d.ts",

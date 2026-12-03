@@ -1,16 +1,15 @@
 import { cookies } from 'next/headers';
-import { nanoid } from 'nanoid';
+import { createHash } from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { signAdminToken, verifyAdminToken } from './admin-token';
 
-const CUSTOMER_SESSION_TTL = parseInt(process.env.CUSTOMER_SESSION_TTL_SECONDS ?? '2592000') * 1000;
-const ADMIN_SESSION_TTL = parseInt(process.env.ADMIN_SESSION_TTL_SECONDS ?? '28800') * 1000;
-const COOKIE_NAME = 'mb_session';
+const ADMIN_SESSION_TTL_SECONDS = parseInt(process.env.ADMIN_SESSION_TTL_SECONDS ?? '28800', 10);
 const ADMIN_COOKIE_NAME = 'mb_admin_session';
 
 export interface IUser {
   _id: string;
-  id?: string;
+  id: string;
   name?: string;
   email: string;
   phone?: string;
@@ -20,177 +19,84 @@ export interface IUser {
 
 export interface IAdminUser {
   _id: string;
-  id?: string;
+  id: string;
   name: string;
   email: string;
   role: 'admin' | 'superadmin';
   isActive: boolean;
 }
 
-// ============================================================
-// SESSION CREATION
-// ============================================================
-
-export async function createCustomerSession(
-  userId: string,
-  _options?: { ipAddress?: string; userAgent?: string }
-): Promise<string> {
-  const sessionId = nanoid(64);
-  return sessionId;
-}
-
-export async function createAdminSession(
-  adminId: string,
-  _options?: { ipAddress?: string; userAgent?: string }
-): Promise<string> {
-  const sessionId = nanoid(64);
-  return sessionId;
+/** HMAC key: ADMIN_SESSION_SECRET if set (>=32 chars), else derived from the server-only service key. */
+function adminSecret(): Buffer {
+  const explicit = process.env.ADMIN_SESSION_SECRET;
+  if (explicit && explicit.length >= 32) return Buffer.from(explicit, 'utf8');
+  const base = process.env.SUPABASE_SECRET_KEY;
+  if (!base) throw new Error('ADMIN_SESSION_SECRET or SUPABASE_SECRET_KEY must be configured');
+  return createHash('sha256').update(`mb-admin-session:${base}`).digest();
 }
 
 // ============================================================
-// SESSION VALIDATION
+// CUSTOMER SESSION (Supabase Auth cookies)
 // ============================================================
 
-export async function getCustomerSession(): Promise<{
-  sessionId: string;
-  user: IUser;
-} | null> {
+export async function getCustomerSession(): Promise<{ sessionId: string; user: IUser } | null> {
   try {
     const supabase = await createClient();
     const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return null;
 
-    if (error || !user) {
-      // Check legacy cookie as fallback
-      const cookieStore = await cookies();
-      const sessionCookie = cookieStore.get(COOKIE_NAME);
-      if (!sessionCookie?.value) return null;
-      return null;
-    }
+    const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    if (profile && profile.is_active === false) return null;
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    const customerUser: IUser = {
-      _id: user.id,
-      id: user.id,
-      email: user.email || '',
-      name: profile?.name || user.user_metadata?.name || 'Customer',
-      phone: profile?.phone || user.phone || undefined,
-      role: profile?.role || 'customer',
-      isActive: profile ? profile.is_active : true,
+    return {
+      sessionId: user.id,
+      user: {
+        _id: user.id,
+        id: user.id,
+        email: user.email || '',
+        name: profile?.name || user.user_metadata?.full_name || user.user_metadata?.name || 'Customer',
+        phone: profile?.phone || user.phone || undefined,
+        role: profile?.role || 'customer',
+        isActive: profile ? profile.is_active !== false : true,
+      },
     };
-
-    return { sessionId: user.id, user: customerUser };
   } catch {
     return null;
   }
 }
 
-export async function getAdminSession(): Promise<{
-  sessionId: string;
-  admin: IAdminUser;
-} | null> {
-  try {
-    const cookieStore = await cookies();
-    const adminCookie = cookieStore.get(ADMIN_COOKIE_NAME);
-
-    // 1. Check Supabase Auth user first
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (user) {
-      const adminClient = getAdminClient();
-      const { data: profile } = await adminClient
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (profile && ['admin', 'superadmin'].includes(profile.role) && profile.is_active) {
-        return {
-          sessionId: user.id,
-          admin: {
-            _id: user.id,
-            id: user.id,
-            email: user.email || '',
-            name: profile.name || 'Admin',
-            role: profile.role as 'admin' | 'superadmin',
-            isActive: true,
-          },
-        };
-      }
-    }
-
-    // 2. Check admin cookie session
-    if (adminCookie?.value) {
-      // Decode or verify if value contains email/role or simple admin token
-      const cookieVal = adminCookie.value;
-      if (cookieVal.includes(':')) {
-        const [email, role] = cookieVal.split(':');
-        return {
-          sessionId: cookieVal,
-          admin: {
-            _id: 'admin',
-            id: 'admin',
-            email: email || 'mithaiboxwala@gmail.com',
-            name: 'Mithai Box Wala Admin',
-            role: (role as 'admin' | 'superadmin') || 'superadmin',
-            isActive: true,
-          },
-        };
-      }
-
-      return {
-        sessionId: cookieVal,
-        admin: {
-          _id: 'admin',
-          id: 'admin',
-          email: 'mithaiboxwala@gmail.com',
-          name: 'Super Admin',
-          role: 'superadmin',
-          isActive: true,
-        },
-      };
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
+export async function requireCustomerAuth() {
+  const session = await getCustomerSession();
+  if (!session) throw new Error('UNAUTHORIZED');
+  return session;
 }
 
 // ============================================================
-// COOKIE MANAGEMENT
+// ADMIN SESSION (HMAC-signed cookie + live profile check)
 // ============================================================
 
-export async function setCustomerSessionCookie(sessionId: string): Promise<void> {
+export async function createAdminSessionToken(admin: { id: string; email: string; name: string; role: 'admin' | 'superadmin' }): Promise<string> {
+  return signAdminToken(
+    {
+      sub: admin.id,
+      email: admin.email,
+      name: admin.name,
+      role: admin.role,
+      exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS,
+    },
+    adminSecret()
+  );
+}
+
+export async function setAdminSessionCookie(token: string): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, sessionId, {
+  cookieStore.set(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: Math.floor(CUSTOMER_SESSION_TTL / 1000),
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
     path: '/',
   });
-}
-
-export async function setAdminSessionCookie(sessionId: string): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.set(ADMIN_COOKIE_NAME, sessionId, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: Math.floor(ADMIN_SESSION_TTL / 1000),
-    path: '/',
-  });
-}
-
-export async function clearCustomerSessionCookie(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
 }
 
 export async function clearAdminSessionCookie(): Promise<void> {
@@ -198,43 +104,51 @@ export async function clearAdminSessionCookie(): Promise<void> {
   cookieStore.delete(ADMIN_COOKIE_NAME);
 }
 
-// ============================================================
-// SESSION REVOCATION
-// ============================================================
+/**
+ * Returns the verified admin session, or null. The signed cookie is verified (HMAC + expiry) and the
+ * profile is re-checked so deactivated or demoted admins lose access immediately.
+ */
+export async function getAdminSession(): Promise<{ sessionId: string; admin: IAdminUser } | null> {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+    const payload = verifyAdminToken(token, adminSecret());
+    if (!payload) return null;
 
-export async function revokeCustomerSession(_sessionId: string): Promise<void> {
-  // Stateless / managed by cookies and Supabase
+    const { data: profile } = await getAdminClient()
+      .from('profiles')
+      .select('id, name, email, role, is_active')
+      .eq('id', payload.sub)
+      .maybeSingle();
+
+    if (!profile || !profile.is_active || !['admin', 'superadmin'].includes(profile.role)) return null;
+
+    return {
+      sessionId: payload.sub,
+      admin: {
+        _id: profile.id,
+        id: profile.id,
+        name: profile.name || payload.name || 'Admin',
+        email: profile.email || payload.email,
+        role: profile.role as 'admin' | 'superadmin',
+        isActive: true,
+      },
+    };
+  } catch {
+    return null;
+  }
 }
 
-export async function revokeAdminSession(_sessionId: string): Promise<void> {
+export async function revokeAdminSession(): Promise<void> {
   await clearAdminSessionCookie();
 }
 
-export async function revokeAllUserSessions(_userId: string): Promise<void> {
-  // No-op
-}
-
-// ============================================================
-// REQUIRE AUTH HELPERS (for server components & route handlers)
-// ============================================================
-
-export async function requireCustomerAuth() {
-  const session = await getCustomerSession();
-  if (!session) {
-    throw new Error('UNAUTHORIZED');
-  }
-  return session;
-}
-
+/** Throws 'UNAUTHORIZED' / 'FORBIDDEN'. Prefer guardAdmin() in route handlers. */
 export async function requireAdminAuth(requiredRoles?: string[]) {
   const session = await getAdminSession();
-  if (!session) {
-    throw new Error('UNAUTHORIZED');
-  }
-  if (requiredRoles && requiredRoles.length > 0) {
-    if (!requiredRoles.includes(session.admin.role)) {
-      throw new Error('FORBIDDEN');
-    }
+  if (!session) throw new Error('UNAUTHORIZED');
+  if (requiredRoles && requiredRoles.length > 0 && !requiredRoles.includes(session.admin.role)) {
+    throw new Error('FORBIDDEN');
   }
   return session;
 }

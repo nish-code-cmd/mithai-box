@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
+import Reveal from '@/components/ui/Reveal';
 import { Box, CakeSlice, Candy, Gift, PackageOpen, PanelsTopLeft } from 'lucide-react';
 import { CATEGORIES } from '@/lib/constants';
 
@@ -18,20 +18,13 @@ const media = [
 const icons = [Box, Gift, Candy, CakeSlice, PackageOpen, PanelsTopLeft];
 
 export function CategoryRail() {
-  const reduceMotion = useReducedMotion();
 
   return (
     <div className="premium-category-grid">
       {CATEGORIES.map((category, index) => {
         const Icon = icons[index % icons.length];
         return (
-          <motion.div
-            key={category.slug}
-            initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: reduceMotion ? 0.01 : 0.55, delay: index * 0.055 }}
-          >
+          <Reveal key={category.slug} delay={index * 55}>
             <Link href={`/categories/${category.slug}`} className="premium-category-card">
               <Image
                 src={media[index % media.length]}
@@ -44,7 +37,7 @@ export function CategoryRail() {
               <span className="premium-category-card__icon"><Icon size={18} aria-hidden="true" /></span>
               <span className="premium-category-card__label">{category.name}</span>
             </Link>
-          </motion.div>
+          </Reveal>
         );
       })}
     </div>

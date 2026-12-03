@@ -1,20 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCustomerSession, revokeCustomerSession, clearCustomerSessionCookie } from '@/lib/auth/session';
+import { createClient } from '@/lib/supabase/server';
+import { isTrustedMutation } from '@/lib/security/request';
 
-export async function GET(request: NextRequest) {
+async function signOutAndRedirect(request: NextRequest) {
   try {
-    const session = await getCustomerSession();
-    if (session?.sessionId) {
-      await revokeCustomerSession(session.sessionId);
-    }
+    const supabase = await createClient();
+    await supabase.auth.signOut();
   } catch {
     /* best effort */
   }
+  return NextResponse.redirect(new URL('/', request.url), { status: 303 });
+}
 
-  await clearCustomerSessionCookie();
-  return NextResponse.redirect(new URL('/', request.url));
+// GET is intentionally not a sign-out (prevents logout via <img src> / link prefetch).
+export async function GET(request: NextRequest) {
+  return NextResponse.redirect(new URL('/', request.url), { status: 303 });
 }
 
 export async function POST(request: NextRequest) {
-  return GET(request);
+  if (!isTrustedMutation(request)) {
+    return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 });
+  }
+  return signOutAndRedirect(request);
 }

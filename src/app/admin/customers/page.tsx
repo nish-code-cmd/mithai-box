@@ -1,24 +1,18 @@
 import React from 'react';
-import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { getAdminSession } from '@/lib/auth/session';
 import { ArrowRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminCustomersPage() {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
-  }
-
   const adminClient = getAdminClient();
   const { data: customersData } = await adminClient
     .from('profiles')
     .select('*')
+    .eq('role', 'customer')
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(200);
 
   const customers = customersData || [];
 

@@ -6,6 +6,9 @@ import { ProductDetailClient } from './ProductDetailClient';
 import { ProductCard } from '@/components/product/ProductCard';
 import { ChevronRight, ShieldCheck, Truck, Clock, PackageCheck } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { breadcrumbJsonLd, productJsonLd } from '@/lib/seo';
+import { PREVIEW_ENABLED, samplePreviewProducts } from '@/lib/sample-catalog';
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -26,7 +29,8 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const firstImg = Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
 
   return {
-    title: `${product.name} — ${BUSINESS.brand}`,
+    title: product.name,
+    alternates: { canonical: `/products/${slug}` },
     description: product.description || `${product.name} manufactured by Ajay Packers.`,
     openGraph: {
       title: product.name,
@@ -40,20 +44,26 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   const { slug } = await params;
   const supabase = await createClient();
 
-  const { data: product, error } = await supabase
+  const { data: dbProduct, error } = await supabase
     .from('products')
     .select('*, categories(id, name, slug)')
     .eq('slug', slug)
     .eq('is_active', true)
     .maybeSingle();
 
-  if (error || !product) {
+  // Local development only: fall back to the bundled sample catalogue when the database has no such product.
+  const previewProduct: any = !dbProduct && PREVIEW_ENABLED ? samplePreviewProducts().find((p) => p.slug === slug) : null;
+  const product: any = dbProduct ?? previewProduct;
+  if (!product) {
+    if (error) console.error('[product page] query failed:', error.message);
     notFound();
   }
 
   // Fetch related products from same category
   let relatedProducts: any[] = [];
-  if (product.category_id) {
+  if (previewProduct) {
+    relatedProducts = samplePreviewProducts().filter((p) => p.categories.slug === previewProduct.categories.slug && p.slug !== previewProduct.slug).slice(0, 4);
+  } else if (product.category_id) {
     const { data: related } = await supabase
       .from('products')
       .select('*, categories(id, name, slug)')
@@ -69,8 +79,22 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
   const category = product.categories;
 
+  const { data: variantRows } = previewProduct ? { data: [] as any[] } : await supabase
+    .from('product_variants')
+    .select('id, title, capacity, color, stock')
+    .eq('product_id', product.id)
+    .eq('is_active', true)
+    .order('created_at');
+  const imgList: string[] = Array.isArray(product.images) ? product.images.filter((x: any) => typeof x === 'string') : [];
+
   return (
     <div className="bg-[#FAF7F0] min-h-screen py-10">
+      <JsonLd
+        data={[
+          productJsonLd({ name: product.name, slug: product.slug, description: product.description, sku: product.sku, images: imgList, price: Number(product.base_price), stock: Number(product.stock ?? 0), category: category?.name }),
+          breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Products', path: '/products' }, ...(category ? [{ name: category.name, path: `/categories/${category.slug}` }] : []), { name: product.name, path: `/products/${product.slug}` }]),
+        ]}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-stone-500 mb-6">
@@ -93,6 +117,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         <ProductDetailClient
           product={product}
           inventory={{ quantity: product.stock }}
+          variants={variantRows ?? []}
         />
 
         {/* Trust Badges Bar */}

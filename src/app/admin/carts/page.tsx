@@ -1,18 +1,11 @@
 import React from 'react';
-import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { getAdminSession } from '@/lib/auth/session';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { Users, ShoppingCart, Package, TrendingUp, ArrowLeft } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminCartsPage() {
-  const session = await getAdminSession();
-  if (!session) {
-    redirect('/admin/login');
-  }
-
   const adminClient = getAdminClient();
 
   // Fetch cart items with related profile and product data

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "typecheck": "node --max-old-space-size=3500 ./node_modules/typescript/bin/tsc --noEmit --incremental false -p tsconfig.json",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
@@ -12,7 +13,12 @@
     "test": "vitest run",
     "db:setup": "npx tsx scripts/setup-supabase.ts",
     "seed": "npx tsx scripts/seed.ts",
-    "bootstrap:admin": "npx tsx scripts/bootstrap-admin.ts"
+    "bootstrap:admin": "npx tsx scripts/bootstrap-admin.ts",
+    "bootstrap:customer": "npx tsx scripts/bootstrap-test-customer.ts",
+    "sample:images": "npx tsx scripts/generate-sample-images.ts",
+    "sample:remove": "npx tsx scripts/remove-sample-data.ts",
+    "env:check": "npx tsx scripts/check-env.ts",
+    "diagnose": "npx tsx scripts/doctor.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.1",
@@ -25,9 +31,8 @@
     "date-fns": "^4.4.0",
     "framer-motion": "^14.9.0",
     "lucide-react": "^1.66.0",
-    "mongoose": "^9.11.4",
     "nanoid": "^6.0.2",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "nodemailer": "^10.3.1",
     "pino": "^10.4.0",
     "razorpay": "^2.9.8",
@@ -55,7 +60,7 @@
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^5.0.5",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "msw": "^3.0.3",
     "pg": "^8.23.1",
     "tailwindcss": "^4",
