@@ -186,7 +186,7 @@ export function HeroSection() {
 
         {/* Controls */}
         <div className="absolute inset-x-0 bottom-0 z-10">
-          <div className="mx-auto flex max-w-[1344px] items-center gap-4 px-4 pb-6 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-[1344px] items-center gap-4 px-4 pb-6 max-md:pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
             <div className="flex items-center gap-2" role="group" aria-label="Slide controls">
               <button type="button" onClick={prev} aria-label="Previous slide" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur transition hover:border-[#C6A46A] hover:bg-black/40"><ChevronLeft size={18} aria-hidden /></button>
               <button type="button" onClick={next} aria-label="Next slide" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur transition hover:border-[#C6A46A] hover:bg-black/40"><ChevronRight size={18} aria-hidden /></button>
@@ -198,7 +198,7 @@ export function HeroSection() {
             </div>
             <div className="flex flex-1 items-center gap-2 sm:max-w-md">
               {SLIDES.map((s, i) => (
-                <button key={s.key} type="button" onClick={() => go(i)} aria-label={`Go to slide ${i + 1}`} aria-current={i === index} className="group relative h-6 flex-1 outline-offset-2">
+                <button key={s.key} type="button" onClick={() => go(i)} aria-label={`Go to slide ${i + 1}`} aria-current={i === index} className="group relative h-8 flex-1 outline-offset-2">
                   <span className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 overflow-hidden rounded-full bg-white/25 transition-all group-hover:h-[5px]">
                     <span
                       key={`${i === index}-${index}`}

@@ -158,7 +158,7 @@ export function ProductDetailClient({ product, inventory, variants = [] }: Produ
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleShare}
-                  className="p-1.5 text-stone-400 hover:text-[#681C2D] rounded-full transition-colors flex items-center gap-1 text-xs"
+                  className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs text-stone-500 transition-colors hover:text-[#681C2D]"
                 >
                   <Share2 size={15} />
                   <span>{copied ? 'Copied!' : 'Share'}</span>
@@ -216,9 +216,9 @@ export function ProductDetailClient({ product, inventory, variants = [] }: Produ
                 <div className="flex items-center border border-[#EDE4D6] rounded-lg bg-white overflow-hidden">
                   <button
                     onClick={() => setQuantity((q) => Math.max(moq, q - 10))}
-                    className="px-3.5 py-2 text-stone-600 hover:bg-[#FAF7F0] font-bold transition-colors"
+                    aria-label="Decrease quantity" className="h-11 w-11 text-lg text-stone-600 hover:bg-[#FAF7F0] font-bold transition-colors"
                   >
-                    -
+                    −
                   </button>
                   <input
                     type="number"
@@ -228,11 +228,11 @@ export function ProductDetailClient({ product, inventory, variants = [] }: Produ
                       const val = parseInt(e.target.value, 10);
                       setQuantity(isNaN(val) ? moq : Math.max(moq, val));
                     }}
-                    className="w-20 text-center text-sm font-bold border-x border-[#EDE4D6] py-2 focus:outline-none"
+                    aria-label="Quantity" inputMode="numeric" className="h-11 w-20 text-center text-base font-bold border-x border-[#EDE4D6] focus:outline-none"
                   />
                   <button
                     onClick={() => setQuantity((q) => q + 10)}
-                    className="px-3.5 py-2 text-stone-600 hover:bg-[#FAF7F0] font-bold transition-colors"
+                    aria-label="Increase quantity" className="h-11 w-11 text-lg text-stone-600 hover:bg-[#FAF7F0] font-bold transition-colors"
                   >
                     +
                   </button>
@@ -269,7 +269,7 @@ export function ProductDetailClient({ product, inventory, variants = [] }: Produ
               )}
             </div>
 
-            <button type="button" onClick={toggleWishlist} aria-pressed={wishlisted} className="inline-flex items-center gap-2 text-xs font-semibold text-[#681C2D] transition hover:text-[#4A1420]">
+            <button type="button" onClick={toggleWishlist} aria-pressed={wishlisted} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-[#681C2D] transition hover:text-[#4A1420]">
               <Heart size={16} fill={wishlisted ? 'currentColor' : 'none'} aria-hidden /> {wishlisted ? 'Saved to wishlist' : 'Add to wishlist'}
             </button>
 

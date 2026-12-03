@@ -194,7 +194,7 @@ export function ProductCard({ product, animationDelay = 0, priority = false }: P
         {/* Wishlist button — always visible, prominent on hover */}
         <button
           onClick={handleWishlist}
-          className="absolute top-3 right-3 p-2 bg-white/90 backdrop-blur-sm rounded-full shadow-md transition-all duration-200 hover:scale-110 z-10"
+          className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center bg-white/90 backdrop-blur-sm rounded-full shadow-md transition-all duration-200 hover:scale-110 z-10"
           style={{
             color: wishlisted ? '#681C2D' : '#8C8885',
             opacity: hovered || wishlisted ? 1 : 0.7,

@@ -229,7 +229,9 @@ pnpm build
 
 No secrets are needed or stored in GitHub for CI.
 
-**CD** uses Vercel's Git integration: connect the repository in Vercel, add the environment variables from [DEPLOYMENT.md](./DEPLOYMENT.md) in the Vercel dashboard, and every push to `main` deploys to production while pull requests get preview URLs. Keep production deploys gated behind a green CI check (Vercel → Settings → Git).
+**CD** (`.github/workflows/cd.yml`): after Vercel reports a successful deployment, GitHub Actions smoke-tests the live site (`/api/health`, home, products, about, contact, sign-in, admin login, robots, sitemap, security headers) and fails the check if a page is down. It needs no secrets. If Vercel Deployment Protection blocks preview URLs, add an optional repository secret `VERCEL_AUTOMATION_BYPASS_SECRET`.
+
+Deploys themselves use Vercel's Git integration: connect the repository in Vercel, add the environment variables from [DEPLOYMENT.md](./DEPLOYMENT.md) in the Vercel dashboard, and every push to `main` deploys to production while pull requests get preview URLs. Keep production deploys gated behind a green CI check (Vercel → Settings → Git).
 
 ## 🩺 Troubleshooting
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, ShoppingCart, Heart, User, Menu, X, ChevronDown, ArrowRight, LogOut, Loader2 } from 'lucide-react';
+import { Search, ShoppingCart, Heart, User, X, ChevronDown, ArrowRight, LogOut, Loader2, Phone, MessageCircle } from 'lucide-react';
 import { BUSINESS, CATEGORIES } from '@/lib/constants';
 import { useCartStore } from '@/features/cart/store';
 import { createClient } from '@/lib/supabase/client';
@@ -132,7 +132,7 @@ export function Header() {
   return (
     <>
       <header
-        className={`sticky top-0 z-50 border-b bg-white/95 backdrop-blur transition-[box-shadow,border-color] duration-300 ${scrolled ? 'border-[#C6A46A]/40 shadow-[0_6px_24px_rgba(36,32,31,0.07)]' : 'border-[#EDE4D6]'}`}
+        className={`sticky top-0 z-50 border-b bg-white/95 backdrop-blur-md transition-[box-shadow,border-color] duration-300 ${scrolled ? 'border-[#C6A46A]/40 shadow-[0_6px_24px_rgba(36,32,31,0.07)]' : 'border-[#EDE4D6]'}`}
       >
         <div className="mx-auto flex h-16 max-w-[1344px] items-center gap-4 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Logo */}
@@ -205,7 +205,7 @@ export function Header() {
           {/* Actions */}
           <div className="ml-auto flex items-center gap-1 xl:ml-3">
             <button type="button" aria-label="Search products" aria-expanded={searchOpen} onClick={() => setSearchOpen((o) => !o)} className={iconBtn}><Search size={20} aria-hidden /></button>
-            <Link href="/account/wishlist" aria-label="Wishlist" className={`${iconBtn} hidden sm:inline-flex`}><Heart size={20} aria-hidden /></Link>
+            <Link href="/account/wishlist" aria-label="Wishlist" className={`${iconBtn} max-sm:hidden`}><Heart size={20} aria-hidden /></Link>
             <Link
               href={accountHref}
               aria-label={signedIn ? 'My account' : 'Sign in or create an account'}
@@ -221,7 +221,11 @@ export function Header() {
               )}
             </Link>
             <button ref={menuBtn} type="button" aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer} aria-controls="mobile-menu" onClick={() => setDrawer((d) => !d)} className={`${iconBtn} xl:hidden`}>
-              {drawer ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
+              <span aria-hidden className="relative block h-[14px] w-[22px]">
+                <span className={`absolute left-0 h-[2px] w-full rounded bg-current transition-all duration-300 ease-out ${drawer ? 'top-[6px] rotate-45' : 'top-0'}`} />
+                <span className={`absolute left-0 top-[6px] h-[2px] rounded bg-current transition-all duration-300 ease-out ${drawer ? 'w-0 opacity-0' : 'w-[15px] opacity-100'}`} />
+                <span className={`absolute left-0 h-[2px] w-full rounded bg-current transition-all duration-300 ease-out ${drawer ? 'top-[6px] -rotate-45' : 'top-[12px]'}`} />
+              </span>
             </button>
           </div>
         </div>
@@ -265,7 +269,7 @@ export function Header() {
 
       {/* Mobile / tablet drawer */}
       <div className={`fixed inset-0 z-[60] overflow-hidden xl:hidden ${drawer ? 'visible' : 'invisible pointer-events-none delay-300 [transition-property:visibility]'}`} aria-hidden={!drawer}>
-        <div onClick={() => setDrawer(false)} className={`absolute inset-0 bg-[#24201F]/50 transition-opacity duration-300 ${drawer ? 'opacity-100' : 'opacity-0'}`} />
+        <div onClick={() => setDrawer(false)} className={`absolute inset-0 bg-[#24201F]/55 backdrop-blur-[2px] transition-opacity duration-300 ${drawer ? 'opacity-100' : 'opacity-0'}`} />
         <div
           id="mobile-menu"
           ref={drawerRef}
@@ -275,16 +279,22 @@ export function Header() {
           className={`absolute right-0 top-0 flex h-full w-[min(88vw,380px)] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none ${drawer ? 'translate-x-0' : 'translate-x-full'}`}
         >
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#EDE4D6] px-4">
-            <span className="font-display text-lg font-bold text-[#681B2D]">{BUSINESS.brand}</span>
+            <span className="flex items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/brand/logo-mark.webp" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
+              <span className="font-display text-lg font-bold text-[#681B2D]">{BUSINESS.brand}</span>
+            </span>
             <button type="button" onClick={() => setDrawer(false)} aria-label="Close menu" className={iconBtn}><X size={22} aria-hidden /></button>
           </div>
           <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-2 py-3">
             <ul>
-              {NAV_LINKS.map((l) => {
+              {NAV_LINKS.map((l, idx) => {
                 const active = isActive(l.href);
+                const stagger = { transitionDelay: drawer ? `${80 + idx * 40}ms` : '0ms' } as React.CSSProperties;
+                const itemCls = `transition-all duration-300 ease-out motion-reduce:transition-none ${drawer ? 'translate-x-0 opacity-100' : 'translate-x-4 opacity-0'}`;
                 if ('dropdown' in l && l.dropdown) {
                   return (
-                    <li key={l.href}>
+                    <li key={l.href} style={stagger} className={itemCls}>
                       <button type="button" aria-expanded={mobileProducts} onClick={() => setMobileProducts((v) => !v)} className={`flex w-full items-center justify-between rounded-lg px-4 py-3.5 text-[15px] font-medium ${active ? 'text-[#681B2D]' : 'text-[#24201F]'} hover:bg-[#FAF7EF]`}>
                         {l.label}<ChevronDown size={18} aria-hidden className={`text-[#C6A46A] transition-transform ${mobileProducts ? 'rotate-180' : ''}`} />
                       </button>
@@ -300,7 +310,7 @@ export function Header() {
                   );
                 }
                 return (
-                  <li key={l.href}>
+                  <li key={l.href} style={stagger} className={itemCls}>
                     <Link href={l.href} aria-current={active ? 'page' : undefined} className={`block rounded-lg px-4 py-3.5 text-[15px] font-medium hover:bg-[#FAF7EF] ${active ? 'bg-[#FAF7EF] text-[#681B2D]' : 'text-[#24201F]'}`}>{l.label}</Link>
                   </li>
                 );
@@ -309,6 +319,10 @@ export function Header() {
             </ul>
           </nav>
           <div className="shrink-0 space-y-2 border-t border-[#EDE4D6] p-4">
+            <div className="grid grid-cols-2 gap-2">
+              <a href={`tel:${BUSINESS.phones[0].tel}`} className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#C6A46A]/50 bg-[#FAF7EF] text-sm font-semibold text-[#681B2D] hover:bg-[#F3ECDD]"><Phone size={15} aria-hidden />Call us</a>
+              <a href={`https://wa.me/${BUSINESS.phones[0].wa}`} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#C6A46A]/50 bg-[#FAF7EF] text-sm font-semibold text-[#681B2D] hover:bg-[#F3ECDD]"><MessageCircle size={15} aria-hidden />WhatsApp</a>
+            </div>
             <Link href="/wholesale" className="flex h-11 items-center justify-center rounded-lg bg-[#681B2D] text-sm font-bold text-white hover:bg-[#4A1020]">Request Bulk Quote</Link>
             {signedIn ? (
               <div className="grid grid-cols-2 gap-2">

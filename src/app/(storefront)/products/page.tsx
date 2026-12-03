@@ -149,9 +149,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             <div className="bg-white border border-[#EDE4D6] rounded-xl p-5">
               <h2 className="text-xs font-bold text-[#681C2D] uppercase tracking-wider mb-4 flex items-center gap-2"><SlidersHorizontal size={14} aria-hidden /> Categories</h2>
               <div className="flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
-                <Link href={href({ search: base.search, sort: base.sort }, {})} aria-current={!categorySlug ? 'page' : undefined} className={`whitespace-nowrap block px-3 py-2 rounded-lg text-sm transition-colors ${!categorySlug ? 'bg-[#681C2D] text-white font-semibold' : 'text-stone-700 hover:bg-[#FAF7F0]'}`}>All Categories</Link>
+                <Link href={href({ search: base.search, sort: base.sort }, {})} aria-current={!categorySlug ? 'page' : undefined} className={`whitespace-nowrap block px-3.5 py-2.5 rounded-lg text-sm transition-colors ${!categorySlug ? 'bg-[#681C2D] text-white font-semibold' : 'text-stone-700 hover:bg-[#FAF7F0]'}`}>All Categories</Link>
                 {categories.map((cat) => (
-                  <Link key={cat.slug} href={href(base, { category: cat.slug, page: undefined })} aria-current={categorySlug === cat.slug ? 'page' : undefined} className={`whitespace-nowrap block px-3 py-2 rounded-lg text-sm transition-colors ${categorySlug === cat.slug ? 'bg-[#681C2D] text-white font-semibold' : 'text-stone-700 hover:bg-[#FAF7F0]'}`}>{cat.name}</Link>
+                  <Link key={cat.slug} href={href(base, { category: cat.slug, page: undefined })} aria-current={categorySlug === cat.slug ? 'page' : undefined} className={`whitespace-nowrap block px-3.5 py-2.5 rounded-lg text-sm transition-colors ${categorySlug === cat.slug ? 'bg-[#681C2D] text-white font-semibold' : 'text-stone-700 hover:bg-[#FAF7F0]'}`}>{cat.name}</Link>
                 ))}
               </div>
             </div>

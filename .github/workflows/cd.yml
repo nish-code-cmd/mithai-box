@@ -1,0 +1,64 @@
+name: CD
+
+# Continuous delivery: Vercel's Git integration deploys every push to main.
+# This workflow runs after Vercel reports a finished deployment and smoke-tests the live site.
+# It needs no secrets. If Vercel Deployment Protection blocks the URL (HTTP 401), add an optional
+# repository secret VERCEL_AUTOMATION_BYPASS_SECRET (Vercel -> Project -> Settings -> Deployment Protection).
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Smoke test live deployment
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check key pages and health endpoint
+        env:
+          BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          ENVIRONMENT: ${{ github.event.deployment_status.environment }}
+        run: |
+          set -u
+          BASE_URL="${BASE_URL%/}"
+          echo "Environment: $ENVIRONMENT"
+          echo "Target: $BASE_URL"
+          [ -n "$BASE_URL" ] || { echo "No deployment URL in the event"; exit 1; }
+          hdr=()
+          [ -n "${BYPASS:-}" ] && hdr=(-H "x-vercel-protection-bypass: $BYPASS")
+
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "${hdr[@]}" "$BASE_URL/api/health" || echo 000)
+          if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+            echo "::warning::Deployment is protected (HTTP $code), so the smoke test was skipped. Add VERCEL_AUTOMATION_BYPASS_SECRET to test previews."
+            exit 0
+          fi
+
+          fail=0
+          check() {
+            path="$1"; want="$2"
+            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 --retry-delay 5 --retry-all-errors "${hdr[@]}" "$BASE_URL$path" || echo 000)
+            if [ "$c" = "$want" ]; then echo "ok   $path -> $c"; else echo "FAIL $path -> $c (wanted $want)"; fail=1; fi
+          }
+          check /api/health 200
+          check / 200
+          check /products 200
+          check /about 200
+          check /contact 200
+          check /auth/login 200
+          check /admin/login 200
+          check /robots.txt 200
+          check /sitemap.xml 200
+
+          body=$(curl -s --max-time 30 "${hdr[@]}" "$BASE_URL/api/health")
+          echo "health: $body"
+          echo "$body" | grep -q '"status":"ok"' || { echo "::warning::Health reports missing configuration: $body"; }
+
+          hs=$(curl -sI --max-time 30 "${hdr[@]}" "$BASE_URL/")
+          echo "$hs" | grep -qi '^content-security-policy:' || { echo "FAIL missing Content-Security-Policy header"; fail=1; }
+          echo "$hs" | grep -qi '^x-frame-options:\|frame-ancestors' || echo "::warning::No clickjacking protection header found"
+          exit $fail

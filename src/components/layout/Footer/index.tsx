@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Mail, Phone, Clock, FileText, ArrowRight, Loader2, CheckCircle2, AlertCircle, Factory, ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
+import { ChevronDown, MapPin, Mail, Phone, Clock, FileText, ArrowRight, Loader2, CheckCircle2, AlertCircle, Factory, ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
 import { BUSINESS } from '@/lib/constants';
 
 const FOOTER_LINKS = {
@@ -42,6 +42,7 @@ export function Footer() {
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [msg, setMsg] = useState('');
+  const [openCol, setOpenCol] = useState<string | null>(null);
 
   const subscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,7 +90,7 @@ export function Footer() {
             </span>
           </Link>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">{BUSINESS.tagline}</p>
-          <address className="mt-6 space-y-3 text-sm not-italic text-white/70">
+          <address className="mt-6 space-y-3 text-sm not-italic text-white/70 [&_a]:inline-block [&_a]:py-1">
             <p className="flex items-start gap-3"><MapPin size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.address.full}</p>
             <p className="flex items-start gap-3"><Phone size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><span>{BUSINESS.phones.map((p, i) => (<span key={p.tel}>{i > 0 && ', '}<a href={`tel:${p.tel}`} className="transition hover:text-white">{p.display}</a></span>))}</span></p>
             <p className="flex items-start gap-3"><Mail size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><a href={`mailto:${BUSINESS.email}`} className="transition hover:text-white">{BUSINESS.email}</a></p>
@@ -99,17 +100,27 @@ export function Footer() {
         </div>
 
         {/* Links */}
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-5">
-          {Object.entries(FOOTER_LINKS).map(([title, links]) => (
-            <div key={title}>
-              <h2 className="mb-4 text-[11px] font-bold uppercase tracking-[0.16em] text-[#C6A46A]">{title}</h2>
-              <ul className="space-y-2.5">
-                {links.map((l) => (
-                  <li key={l.href}><Link href={l.href} className="text-sm text-white/65 transition-colors duration-200 hover:text-white">{l.label}</Link></li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <nav aria-label="Footer" className="sm:grid sm:grid-cols-3 sm:gap-8 lg:col-span-5">
+          {Object.entries(FOOTER_LINKS).map(([title, links]) => {
+            const open = openCol === title;
+            return (
+              <div key={title} className="border-b border-white/10 sm:border-0">
+                <h2>
+                  <button type="button" aria-expanded={open} aria-controls={`footer-${title}`} onClick={() => setOpenCol(open ? null : title)} className="flex min-h-12 w-full items-center justify-between text-[11px] font-bold uppercase tracking-[0.16em] text-[#C6A46A] sm:pointer-events-none sm:mb-2 sm:min-h-0 sm:cursor-default">
+                    {title}
+                    <ChevronDown size={18} aria-hidden className={`transition-transform duration-300 sm:hidden ${open ? 'rotate-180' : ''}`} />
+                  </button>
+                </h2>
+                <div id={`footer-${title}`} className={`grid transition-[grid-template-rows] duration-300 ease-out sm:!grid-rows-[1fr] ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                  <ul className={`min-h-0 overflow-hidden transition-[visibility] ${open ? 'max-sm:visible' : 'max-sm:invisible max-sm:delay-300'}`}>
+                    {links.map((l) => (
+                      <li key={l.href}><Link href={l.href} tabIndex={undefined} className="block py-2.5 text-sm text-white/65 transition-colors duration-200 hover:text-white sm:py-1.5">{l.label}</Link></li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            );
+          })}
         </nav>
 
         {/* Newsletter */}
@@ -133,7 +144,7 @@ export function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-[1344px] flex-col items-center justify-between gap-2 px-4 py-6 text-center text-xs text-white/45 sm:px-6 md:flex-row md:text-left lg:px-8">
+        <div className="mx-auto flex max-w-[1344px] flex-col items-center justify-between gap-2 px-4 pb-24 pt-6 text-center text-xs text-white/45 sm:px-6 md:flex-row md:pb-6 md:text-left lg:px-8">
           <p>© {year} {BUSINESS.brand} · {BUSINESS.manufacturer}, {BUSINESS.address.city} · All rights reserved.</p>
           <p>Made in India · 40 years of packaging excellence · <Link href="/admin/login" className="underline underline-offset-4 transition hover:text-white">Staff login</Link></p>
         </div>

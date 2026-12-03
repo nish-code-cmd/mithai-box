@@ -46,7 +46,7 @@ export function AnnouncementBar() {
           {row(true)}
         </div>
       </div>
-      <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss announcements" className="z-10 mx-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#FAF7EF]/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#C6A46A]">
+      <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss announcements" className="z-10 mx-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-[#FAF7EF]/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#C6A46A]">
         <X size={16} aria-hidden />
       </button>
     </div>

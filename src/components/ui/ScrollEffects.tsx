@@ -33,7 +33,7 @@ export function ScrollEffects() {
         type="button"
         aria-label="Back to top"
         onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
-        className={`fixed bottom-5 right-5 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#C6A46A]/50 bg-[#681B2D] text-white shadow-[0_10px_30px_rgba(36,32,31,0.35)] transition-all duration-300 hover:-translate-y-1 hover:bg-[#4A1020] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A46A] ${showTop ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'}`}
+        className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 md:bottom-5 md:right-5 inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#C6A46A]/50 bg-[#681B2D] text-white shadow-[0_10px_30px_rgba(36,32,31,0.35)] transition-all duration-300 hover:-translate-y-1 hover:bg-[#4A1020] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A46A] ${showTop ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'}`}
       >
         <ArrowUp size={20} aria-hidden />
       </button>
