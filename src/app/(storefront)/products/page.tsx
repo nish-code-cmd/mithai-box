@@ -3,7 +3,8 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { ProductCard } from '@/components/product/ProductCard';
-import { ChevronRight, SlidersHorizontal, Search, AlertTriangle } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import { ChevronRight, ChevronLeft, SlidersHorizontal, Search, AlertTriangle } from 'lucide-react';
 import { CATEGORIES, BUSINESS } from '@/lib/constants';
 import { safeSearch } from '@/lib/api';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -20,7 +21,16 @@ const SORTS = [
   { key: 'price_asc', label: 'Price: Low to High' },
   { key: 'price_desc', label: 'Price: High to Low' },
 ] as const;
-const PAGE_SIZE = 16;
+const PAGE_SIZE = 9; // 3 x 3 grid on desktop; numbered pages, not infinite scroll
+
+/** Page numbers to show: always first, last and a window around the current page, with gaps as null. */
+function pageWindow(current: number, last: number): (number | null)[] {
+  const keep = new Set([1, last, current - 1, current, current + 1]);
+  const nums = [...keep].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b);
+  const out: (number | null)[] = [];
+  nums.forEach((n, i) => { if (i > 0 && n - nums[i - 1] > 1) out.push(null); out.push(n); });
+  return out;
+}
 
 /** Build a /products URL that keeps every active filter (previously search was lost when sorting or paging). */
 function href(base: { category?: string; sort?: string; search?: string }, over: Record<string, string | undefined>) {
@@ -98,6 +108,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     products = pv.items; total = pv.total; loadError = false;
   }
   const totalPages = Math.ceil(total / PAGE_SIZE);
+  // A page number beyond the last page (old link, filter change) goes to the last real page.
+  if (page > 1 && totalPages > 0 && page > totalPages) redirect(href(base, { page: String(totalPages) }));
   const heading = currentCategory ? (currentCategory as any).name : search ? `Results for “${search}”` : 'Packaging Catalog';
 
   return (
@@ -150,7 +162,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             </div>
           </aside>
 
-          <section className="lg:col-span-3" aria-label="Products">
+          <section id="product-list" className="lg:col-span-3 scroll-mt-28" aria-label="Products">
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#EDE4D6] rounded-xl p-4 mb-6">
               <p className="text-xs text-stone-500" aria-live="polite">
                 {loadError ? 'Products unavailable' : <>Showing <strong className="text-stone-800">{products.length}</strong> of <strong className="text-stone-800">{total}</strong> products</>}
@@ -183,13 +195,25 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             )}
 
             {totalPages > 1 && (
-              <nav aria-label="Pagination" className="mt-10 flex flex-wrap justify-center gap-2">
-                {Array.from({ length: totalPages }).map((_, idx) => {
-                  const n = idx + 1;
-                  return (
-                    <Link key={n} href={href(base, { page: String(n) })} aria-current={page === n ? 'page' : undefined} aria-label={`Page ${n}`} className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs font-semibold transition-colors ${page === n ? 'bg-[#681C2D] text-white' : 'bg-white border border-[#EDE4D6] text-stone-700 hover:bg-[#FAF7F0]'}`}>{n}</Link>
-                  );
-                })}
+              <nav aria-label="Pagination" className="mt-10 flex flex-col items-center gap-3">
+                <p className="text-xs text-stone-500">Page <strong className="text-stone-800">{page}</strong> of <strong className="text-stone-800">{totalPages}</strong></p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {page > 1 ? (
+                    <Link href={`${href(base, { page: String(page - 1) })}#product-list`} rel="prev" className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#EDE4D6] bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#FAF7F0]"><ChevronLeft size={15} aria-hidden />Previous</Link>
+                  ) : (
+                    <span aria-disabled="true" className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#EDE4D6] bg-white px-3 text-xs font-semibold text-stone-300"><ChevronLeft size={15} aria-hidden />Previous</span>
+                  )}
+                  {pageWindow(page, totalPages).map((n, i) => n === null ? (
+                    <span key={`gap-${i}`} aria-hidden className="px-1 text-stone-400">…</span>
+                  ) : (
+                    <Link key={n} href={`${href(base, { page: String(n) })}#product-list`} aria-current={page === n ? 'page' : undefined} aria-label={`Page ${n}`} className={`flex h-10 w-10 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${page === n ? 'bg-[#681C2D] text-white' : 'border border-[#EDE4D6] bg-white text-stone-700 hover:bg-[#FAF7F0]'}`}>{n}</Link>
+                  ))}
+                  {page < totalPages ? (
+                    <Link href={`${href(base, { page: String(page + 1) })}#product-list`} rel="next" className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#EDE4D6] bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#FAF7F0]">Next<ChevronRight size={15} aria-hidden /></Link>
+                  ) : (
+                    <span aria-disabled="true" className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#EDE4D6] bg-white px-3 text-xs font-semibold text-stone-300">Next<ChevronRight size={15} aria-hidden /></span>
+                  )}
+                </div>
               </nav>
             )}
           </section>
