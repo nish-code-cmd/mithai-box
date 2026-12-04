@@ -6,6 +6,7 @@ import {
   Factory, CheckCircle2, Mail, Gem, Layers, Crown, Gift, Building2,
 } from 'lucide-react';
 import { BUSINESS, COPY, CATEGORIES, FESTIVALS } from '@/lib/constants';
+import { getSiteProfile } from '@/lib/site-content';
 import { ProductCard } from '@/components/product/ProductCard';
 import { createClient } from '@/lib/supabase/server';
 import { HeroSection } from '@/components/home/HeroSection';
@@ -55,6 +56,7 @@ async function getFeaturedProducts() {
 }
 
 export default async function HomePage() {
+  const site = await getSiteProfile();
   const featuredProducts = await getFeaturedProducts();
 
   return (
@@ -433,7 +435,7 @@ export default async function HomePage() {
               <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
             <a
-              href={`mailto:${BUSINESS.email}`}
+              href={`mailto:${site.email}`}
               className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-semibold text-sm border-2 hover:bg-white/10 transition-all duration-200"
               style={{ background: 'rgba(250,247,240,0.08)', color: '#FAF7F0', borderColor: 'rgba(250,247,240,0.2)' }}
             >

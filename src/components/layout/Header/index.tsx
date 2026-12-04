@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Search, ShoppingCart, Heart, User, X, ChevronDown, ArrowRight, LogOut, Loader2, Phone, MessageCircle } from 'lucide-react';
-import { BUSINESS, CATEGORIES } from '@/lib/constants';
+import { CATEGORIES } from '@/lib/constants';
+import { useSite } from '@/components/layout/SiteProvider';
 import { useCartStore } from '@/features/cart/store';
 import HamburgerIcon from '@/components/ui/HamburgerIcon';
 import { useDrawer } from '@/hooks/useDrawer';
@@ -31,6 +32,7 @@ export function Header() {
   const itemCount = useCartStore((s) => s.itemCount);
 
   const [scrolled, setScrolled] = useState(false);
+  const site = useSite();
   const [drawer, setDrawer] = useState(false);
   const [mega, setMega] = useState(false);
   const [mobileProducts, setMobileProducts] = useState(false);
@@ -129,11 +131,11 @@ export function Header() {
       >
         <div className="mx-auto flex h-16 max-w-[1344px] items-center gap-4 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Logo */}
-          <Link href="/" aria-label={`${BUSINESS.brand} — Home`} className="flex min-w-0 shrink items-center gap-2">
+          <Link href="/" aria-label={`${site.brand} — Home`} className="flex min-w-0 shrink items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/brand/logo-mark.webp" alt="" width={44} height={44} className="h-9 w-9 shrink-0 object-contain min-[400px]:h-10 min-[400px]:w-10 md:h-11 md:w-11" />
             <span className="leading-tight">
-              <span className="block font-display text-[17px] font-bold tracking-tight text-[#681B2D] min-[400px]:text-[19px] md:text-[21px]">{BUSINESS.brand}</span>
+              <span className="block font-display text-[17px] font-bold tracking-tight text-[#681B2D] min-[400px]:text-[19px] md:text-[21px]">{site.brand}</span>
               <span className="hidden whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#9A7A45] min-[400px]:block">by Ajay Packers · 40+ years</span>
             </span>
           </Link>
@@ -302,8 +304,8 @@ export function Header() {
           </nav>
           <div className="shrink-0 space-y-2 border-t border-[#EDE4D6] p-4">
             <div className="grid grid-cols-2 gap-2">
-              <a href={`tel:${BUSINESS.phones[0].tel}`} className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#C6A46A]/50 bg-[#FAF7EF] text-sm font-semibold text-[#681B2D] hover:bg-[#F3ECDD]"><Phone size={15} aria-hidden />Call us</a>
-              <a href={`https://wa.me/${BUSINESS.phones[0].wa}`} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#C6A46A]/50 bg-[#FAF7EF] text-sm font-semibold text-[#681B2D] hover:bg-[#F3ECDD]"><MessageCircle size={15} aria-hidden />WhatsApp</a>
+              <a href={`tel:${site.phones[0].tel}`} className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#C6A46A]/50 bg-[#FAF7EF] text-sm font-semibold text-[#681B2D] hover:bg-[#F3ECDD]"><Phone size={15} aria-hidden />Call us</a>
+              <a href={`https://wa.me/${site.phones[0].wa}`} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#C6A46A]/50 bg-[#FAF7EF] text-sm font-semibold text-[#681B2D] hover:bg-[#F3ECDD]"><MessageCircle size={15} aria-hidden />WhatsApp</a>
             </div>
             <Link href="/wholesale" className="flex h-11 items-center justify-center rounded-lg bg-[#681B2D] text-sm font-bold text-white hover:bg-[#4A1020]">Request Bulk Quote</Link>
             {signedIn ? (

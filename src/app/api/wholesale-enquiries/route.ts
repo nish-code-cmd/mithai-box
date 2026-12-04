@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { consumePersistentRateLimit } from '@/lib/security/rate-limit';
 import { getClientIp, isTrustedMutation } from '@/lib/security/request';
+import { getSiteProfile } from '@/lib/site-content';
 import { sendNewEnquiryAlert, sendSafely, sendWholesaleEnquiryConfirmation } from '@/lib/email';
 
 const opt = (max: number) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().max(max).optional());
@@ -67,9 +68,10 @@ export async function POST(request: NextRequest) {
     }
     const referenceNumber = String(data.id).slice(0, 8).toUpperCase();
     // Confirmation to the customer and an alert to the owners. Email trouble never fails the enquiry.
+    const site = await getSiteProfile();
     await Promise.all([
       sendSafely('enquiry-confirmation', () => sendWholesaleEnquiryConfirmation(b.email, { contactName: contactPerson, referenceNumber })),
-      sendSafely('enquiry-alert', () => sendNewEnquiryAlert({ reference: referenceNumber, name: contactPerson, email: b.email, phone: b.phone, company: b.companyName || b.company, boxType: b.boxType ?? b.productInterest, quantity: b.quantity ?? b.estimatedQuantity, message: b.message })),
+      sendSafely('enquiry-alert', () => sendNewEnquiryAlert({ reference: referenceNumber, name: contactPerson, email: b.email, phone: b.phone, company: b.companyName || b.company, boxType: b.boxType ?? b.productInterest, quantity: b.quantity ?? b.estimatedQuantity, message: b.message }, site.email)),
     ]);
     return NextResponse.json({ success: true, message: 'Your wholesale enquiry has been submitted successfully.', enquiryId: data.id, referenceNumber: String(data.id).slice(0, 8).toUpperCase() });
   } catch (err) {

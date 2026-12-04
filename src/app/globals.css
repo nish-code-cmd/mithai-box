@@ -742,3 +742,10 @@ button:focus:not(:focus-visible) { outline: none; }
 .adm-overlay { animation: admIn 0.2s ease both; }
 .adm-pop { animation: admPop 0.3s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
 .adm-sheet { animation: admSheet 0.34s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+
+/* Slim, dark scrollbar for the admin sidebar (the global gold-on-beige one looks wrong on a dark panel). */
+.adm-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.adm-scroll::-webkit-scrollbar { width: 6px; }
+.adm-scroll::-webkit-scrollbar-track { background: transparent; }
+.adm-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border: 0; border-radius: 6px; }
+.adm-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.34); }

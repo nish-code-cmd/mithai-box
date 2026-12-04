@@ -339,7 +339,7 @@ export async function sendNewsletterWelcomeEmail(email: string): Promise<void> {
 }
 
 // New enquiry alert sent to the business owners
-export async function sendNewEnquiryAlert(data: { reference: string; name: string; email: string; phone?: string | null; company?: string | null; boxType?: string | null; quantity?: number | null; message?: string | null }): Promise<void> {
+export async function sendNewEnquiryAlert(data: { reference: string; name: string; email: string; phone?: string | null; company?: string | null; boxType?: string | null; quantity?: number | null; message?: string | null }, alertTo?: string): Promise<void> {
   const row = (k: string, v: unknown) => (v ? `<tr><td style="padding:6px 8px;color:#666;">${k}</td><td style="padding:6px 8px;font-weight:600;">${esc(v)}</td></tr>` : '');
   const html = emailWrapper(`
     <h2 style="color: #681C2D; margin-top: 0;">New enquiry ${esc(data.reference)}</h2>
@@ -347,7 +347,7 @@ export async function sendNewEnquiryAlert(data: { reference: string; name: strin
     ${data.message ? `<p style="white-space:pre-wrap;background:#EDE4D6;border-radius:8px;padding:12px;">${esc(data.message)}</p>` : ''}
     <p style="color:#666;font-size:13px;">View and update it in the admin panel under Enquiries.</p>
   `);
-  await sendEmail({ to: BUSINESS.email, subject: `New enquiry ${data.reference} from ${data.name}`, html, text: `New enquiry ${data.reference} from ${data.name} (${data.email}${data.phone ? ', ' + data.phone : ''}).` });
+  await sendEmail({ to: alertTo || BUSINESS.email, subject: `New enquiry ${data.reference} from ${data.name}`, html, text: `New enquiry ${data.reference} from ${data.name} (${data.email}${data.phone ? ', ' + data.phone : ''}).` });
 }
 
 /** Run an email send without ever failing the caller's request. */

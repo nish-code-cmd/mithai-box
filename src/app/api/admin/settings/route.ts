@@ -3,9 +3,12 @@ import { z } from 'zod';
 import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { SiteContentSchema } from '@/lib/site-profile';
+import { SITE_CONTENT_TAG } from '@/lib/site-content';
 
 /** Keys the admin UI may write. Everything else is rejected. */
-const EDITABLE_KEYS = ['business_info', 'commerce_rules', 'dispatch_notice', 'branding_assets'] as const;
+const EDITABLE_KEYS = ['business_info', 'commerce_rules', 'dispatch_notice', 'branding_assets', 'site_content'] as const;
 
 const CommerceRulesSchema = z.object({
   free_shipping_threshold: z.coerce.number().min(0),
@@ -50,6 +53,11 @@ export async function PUT(request: NextRequest) {
       const p = CommerceRulesSchema.safeParse(value);
       if (!p.success) return fail(`${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message}`);
       value = p.data;
+    } else if (key === 'site_content') {
+      const p = SiteContentSchema.safeParse(value ?? {});
+      if (!p.success) return fail(`${p.error.issues[0]?.path.join('.') || 'value'}: ${p.error.issues[0]?.message}`);
+      // Keep only the fields that were filled in; blanks mean "use the verified default".
+      value = Object.fromEntries(Object.entries(p.data).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)));
     } else if (key === 'business_info') {
       const p = BusinessInfoSchema.safeParse(value);
       if (!p.success) return fail(`${p.error.issues[0]?.path.join('.')}: ${p.error.issues[0]?.message}`);
@@ -64,6 +72,11 @@ export async function PUT(request: NextRequest) {
       .select()
       .single();
     if (error) return fail(error.message);
+    if (key === 'site_content') {
+      // The public pages are cached: refresh them so the owner sees the change immediately.
+      revalidateTag(SITE_CONTENT_TAG, 'max');
+      revalidatePath('/', 'layout');
+    }
     return ok(data);
   } catch (err) {
     console.error('[Admin Settings PUT]', err);

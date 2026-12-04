@@ -6,6 +6,7 @@ import { signAdminToken, verifyAdminToken } from './admin-token';
 
 const ADMIN_SESSION_TTL_SECONDS = parseInt(process.env.ADMIN_SESSION_TTL_SECONDS ?? '28800', 10);
 const ADMIN_COOKIE_NAME = 'mb_admin_session';
+const ADMIN_MARKER_COOKIE = 'mb_is_admin';
 
 export interface IUser {
   _id: string;
@@ -97,11 +98,20 @@ export async function setAdminSessionCookie(token: string): Promise<void> {
     maxAge: ADMIN_SESSION_TTL_SECONDS,
     path: '/',
   });
+  // Non-sensitive marker so the public site can show a "Back to Admin" shortcut. It grants nothing: /admin still needs the signed session above.
+  cookieStore.set(ADMIN_MARKER_COOKIE, '1', {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: ADMIN_SESSION_TTL_SECONDS,
+    path: '/',
+  });
 }
 
 export async function clearAdminSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_COOKIE_NAME);
+  cookieStore.delete(ADMIN_MARKER_COOKIE);
 }
 
 /**

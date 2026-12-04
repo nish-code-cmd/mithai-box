@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Factory, Leaf, Palette, Truck, Target, Quote, Phone, Mail, MapPin, Gift } from 'lucide-react';
 import { BUSINESS, CATEGORIES } from '@/lib/constants';
+import { getSiteProfile } from '@/lib/site-content';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { breadcrumbJsonLd } from '@/lib/seo';
 import Reveal from '@/components/ui/Reveal';
@@ -28,7 +29,8 @@ const STATS = [
   { to: 2, suffix: ' days', label: 'Dispatch after confirmation' },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const site = await getSiteProfile();
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'About Us', path: '/about' }])} />
@@ -38,8 +40,8 @@ export default function AboutPage() {
           <Image src="/images/slides/signature.webp" alt="" fill priority sizes="100vw" className="-z-20 object-cover opacity-45" />
           <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(45,11,19,0.95)_0%,rgba(45,11,19,0.75)_55%,rgba(45,11,19,0.35)_100%)]" />
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
-            <Reveal><span className="inline-flex items-center gap-2 rounded-full border border-[#C6A46A]/40 bg-white/5 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E3C88F]"><Gift size={14} aria-hidden />About {BUSINESS.manufacturer}</span></Reveal>
-            <Reveal delay={80}><h1 className="mt-5 max-w-3xl font-display text-4xl font-bold leading-[1.08] sm:text-5xl md:text-6xl">Welcome to <span className="text-[#E3C88F]">{BUSINESS.manufacturer}</span>, home of {BUSINESS.brand}.</h1></Reveal>
+            <Reveal><span className="inline-flex items-center gap-2 rounded-full border border-[#C6A46A]/40 bg-white/5 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E3C88F]"><Gift size={14} aria-hidden />About {site.manufacturer}</span></Reveal>
+            <Reveal delay={80}><h1 className="mt-5 max-w-3xl font-display text-4xl font-bold leading-[1.08] sm:text-5xl md:text-6xl">Welcome to <span className="text-[#E3C88F]">{site.manufacturer}</span>, home of {site.brand}.</h1></Reveal>
             <Reveal delay={160}><p className="mt-5 max-w-2xl text-base leading-relaxed text-white/80 sm:text-lg">A leading and trusted name in the manufacturing and production of high-quality, attractive and desirable sweet boxes (mithai boxes), with over 40 years of success.</p></Reveal>
             <Reveal delay={240}>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -68,13 +70,13 @@ export default function AboutPage() {
             <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#B8955A]">Our story</span>
             <h2 className="mt-3 font-display text-3xl font-bold text-[#681C2D] sm:text-4xl">Packaging plays a crucial role in how sweets are presented.</h2>
             <p className="mt-4 text-[15px] leading-relaxed text-stone-600">Today, packaging decides the appeal and presentation of sweets. Keeping that in mind, we craft premium-designed, sturdy sweet boxes that elevate the elegance of your confections.</p>
-            <p className="mt-3 text-[15px] leading-relaxed text-stone-600">{BUSINESS.brand} is the consumer brand of {BUSINESS.manufacturer}, led by {BUSINESS.representatives.join(' and ')} in {BUSINESS.address.city}, {BUSINESS.address.state}. We make boxes for sweet shops, dry-fruit sellers, chocolatiers, wedding planners and corporate gifting.</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-stone-600">{site.brand} is the consumer brand of {site.manufacturer}, led by {site.representatives.join(' and ')} in {site.address.city}, {site.address.state}. We make boxes for sweet shops, dry-fruit sellers, chocolatiers, wedding planners and corporate gifting.</p>
           </Reveal>
           <Reveal direction="right">
             <div className="relative aspect-[4/3] overflow-hidden rounded-3xl shadow-[0_30px_60px_-25px_rgba(45,11,19,0.45)]">
               <Image src="/images/categories/mithai-boxes.webp" alt="Premium mithai boxes made by Ajay Packers" fill sizes="(min-width:768px) 560px, 100vw" className="object-cover transition-transform duration-700 hover:scale-105" />
               <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#2D0B13]/55 via-transparent to-transparent" />
-              <p className="absolute bottom-4 left-5 right-5 text-sm font-semibold text-white">Made in our own factory, {BUSINESS.address.city}</p>
+              <p className="absolute bottom-4 left-5 right-5 text-sm font-semibold text-white">Made in our own factory, {site.address.city}</p>
             </div>
           </Reveal>
         </section>
@@ -116,7 +118,7 @@ export default function AboutPage() {
             <Reveal delay={240}>
               <figure className="mx-auto mt-10 max-w-2xl rounded-2xl border border-[#C6A46A]/30 bg-white/5 p-6 backdrop-blur-sm">
                 <Quote size={22} className="mx-auto text-[#C6A46A]" aria-hidden />
-                <blockquote className="mt-3 font-display text-xl italic text-[#E3C88F] sm:text-2xl">{BUSINESS.tagline}</blockquote>
+                <blockquote className="mt-3 font-display text-xl italic text-[#E3C88F] sm:text-2xl">{site.tagline}</blockquote>
               </figure>
             </Reveal>
           </div>
@@ -141,9 +143,9 @@ export default function AboutPage() {
         {/* Contact strip */}
         <section className="border-t border-[#EDE4D6] bg-white py-12">
           <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 md:grid-cols-3">
-            <div className="flex gap-3"><MapPin className="mt-0.5 shrink-0 text-[#681C2D]" size={20} aria-hidden /><div><p className="text-[11px] uppercase tracking-wider text-stone-500">Factory</p><p className="text-sm font-medium">{BUSINESS.address.full}</p></div></div>
-            <div className="flex gap-3"><Phone className="mt-0.5 shrink-0 text-[#681C2D]" size={20} aria-hidden /><div><p className="text-[11px] uppercase tracking-wider text-stone-500">Call {BUSINESS.representatives[0]} or {BUSINESS.representatives[1]}</p><p className="text-sm font-medium">{BUSINESS.phones.map((p, i) => <span key={p.tel}>{i > 0 && ', '}<a href={`tel:${p.tel}`} className="hover:text-[#681C2D]">{p.display}</a></span>)}</p></div></div>
-            <div className="flex gap-3"><Mail className="mt-0.5 shrink-0 text-[#681C2D]" size={20} aria-hidden /><div><p className="text-[11px] uppercase tracking-wider text-stone-500">Email · GSTIN {BUSINESS.gstin}</p><p className="text-sm font-medium"><a href={`mailto:${BUSINESS.email}`} className="break-all hover:text-[#681C2D]">{BUSINESS.email}</a></p></div></div>
+            <div className="flex gap-3"><MapPin className="mt-0.5 shrink-0 text-[#681C2D]" size={20} aria-hidden /><div><p className="text-[11px] uppercase tracking-wider text-stone-500">Factory</p><p className="text-sm font-medium">{site.address.full}</p></div></div>
+            <div className="flex gap-3"><Phone className="mt-0.5 shrink-0 text-[#681C2D]" size={20} aria-hidden /><div><p className="text-[11px] uppercase tracking-wider text-stone-500">Call {site.representatives[0]} or {site.representatives[1]}</p><p className="text-sm font-medium">{site.phones.map((p, i) => <span key={p.tel}>{i > 0 && ', '}<a href={`tel:${p.tel}`} className="hover:text-[#681C2D]">{p.display}</a></span>)}</p></div></div>
+            <div className="flex gap-3"><Mail className="mt-0.5 shrink-0 text-[#681C2D]" size={20} aria-hidden /><div><p className="text-[11px] uppercase tracking-wider text-stone-500">Email · GSTIN {site.gstin}</p><p className="text-sm font-medium"><a href={`mailto:${site.email}`} className="break-all hover:text-[#681C2D]">{site.email}</a></p></div></div>
           </div>
         </section>
 

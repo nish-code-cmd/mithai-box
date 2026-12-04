@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, MapPin, Mail, Phone, Clock, FileText, ArrowRight, Loader2, CheckCircle2, AlertCircle, Factory, ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
-import { BUSINESS } from '@/lib/constants';
+import { useSite } from '@/components/layout/SiteProvider';
 
 const FOOTER_LINKS = {
   Products: [
@@ -38,6 +38,7 @@ const TRUST = [
 ];
 
 export function Footer() {
+  const site = useSite();
   const year = new Date().getFullYear();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -81,22 +82,28 @@ export function Footer() {
       <div className="mx-auto grid max-w-[1344px] gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8">
         {/* Brand + contact */}
         <div className="lg:col-span-4">
-          <Link href="/" className="inline-flex items-center gap-3" aria-label={`${BUSINESS.brand} home`}>
+          <Link href="/" className="inline-flex items-center gap-3" aria-label={`${site.brand} home`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/brand/logo-badge.webp" alt="" width={52} height={52} className="h-13 w-13 rounded-xl border border-[#C6A46A]/40 object-contain" />
             <span>
-              <span className="block font-display text-xl font-bold text-white">{BUSINESS.brand}</span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by {BUSINESS.manufacturer} · 40+ years</span>
+              <span className="block font-display text-xl font-bold text-white">{site.brand}</span>
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C6A46A]">by {site.manufacturer} · 40+ years</span>
             </span>
           </Link>
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">{BUSINESS.tagline}</p>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">{site.tagline}</p>
           <address className="mt-6 space-y-3 text-sm not-italic text-white/70 [&_a]:inline-block [&_a]:py-1">
-            <p className="flex items-start gap-3"><MapPin size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.address.full}</p>
-            <p className="flex items-start gap-3"><Phone size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><span>{BUSINESS.phones.map((p, i) => (<span key={p.tel}>{i > 0 && ', '}<a href={`tel:${p.tel}`} className="transition hover:text-white">{p.display}</a></span>))}</span></p>
-            <p className="flex items-start gap-3"><Mail size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><a href={`mailto:${BUSINESS.email}`} className="transition hover:text-white">{BUSINESS.email}</a></p>
-            <p className="flex items-start gap-3"><Clock size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{BUSINESS.officeHours}</p>
-            <p className="flex items-start gap-3"><FileText size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />GSTIN: {BUSINESS.gstin}</p>
+            <p className="flex items-start gap-3"><MapPin size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{site.address.full}</p>
+            <p className="flex items-start gap-3"><Phone size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><span>{site.phones.map((p, i) => (<span key={p.tel}>{i > 0 && ', '}<a href={`tel:${p.tel}`} className="transition hover:text-white">{p.display}</a></span>))}</span></p>
+            <p className="flex items-start gap-3"><Mail size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden /><a href={`mailto:${site.email}`} className="transition hover:text-white">{site.email}</a></p>
+            <p className="flex items-start gap-3"><Clock size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />{site.officeHours}</p>
+            <p className="flex items-start gap-3"><FileText size={16} className="mt-0.5 shrink-0 text-[#C6A46A]" aria-hidden />GSTIN: {site.gstin}</p>
           </address>
+          {(site.social.instagram || site.social.facebook) && (
+            <div className="mt-5 flex gap-2">
+              {site.social.instagram && <a href={site.social.instagram} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-lg border border-white/15 px-4 text-xs font-semibold text-white/80 transition hover:border-[#C6A46A] hover:text-white">Instagram</a>}
+              {site.social.facebook && <a href={site.social.facebook} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-lg border border-white/15 px-4 text-xs font-semibold text-white/80 transition hover:border-[#C6A46A] hover:text-white">Facebook</a>}
+            </div>
+          )}
         </div>
 
         {/* Links */}
@@ -145,7 +152,7 @@ export function Footer() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1344px] flex-col items-center justify-between gap-2 px-4 pb-24 pt-6 text-center text-xs text-white/45 sm:px-6 md:flex-row md:pb-6 md:text-left lg:px-8">
-          <p>© {year} {BUSINESS.brand} · {BUSINESS.manufacturer}, {BUSINESS.address.city} · All rights reserved.</p>
+          <p>© {year} {site.brand} · {site.manufacturer}, {site.address.city} · All rights reserved.</p>
           <p>Made in India · 40 years of packaging excellence · <Link href="/admin/login" className="underline underline-offset-4 transition hover:text-white">Staff login</Link></p>
         </div>
       </div>

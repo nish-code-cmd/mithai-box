@@ -3,16 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { X, Truck, Package, Factory, Sparkles, BadgeCheck } from 'lucide-react';
+import { useSite } from '@/components/layout/SiteProvider';
 
-const MESSAGES = [
-  { icon: Truck, text: 'Free shipping on orders above ₹15,000' },
-  { icon: Package, text: 'Bulk orders welcome — request a quote' },
-  { icon: Factory, text: 'Direct factory pricing from Ajay Packers, Mirzapur' },
-  { icon: Sparkles, text: 'Festive & wedding packaging — customise your design' },
-  { icon: BadgeCheck, text: 'GSTIN registered · pan-India dispatch' },
-];
+const ICONS = [Truck, Package, Factory, Sparkles, BadgeCheck];
 
 export function AnnouncementBar() {
+  const site = useSite();
+  const MESSAGES = site.announcements.map((text, i) => ({ icon: ICONS[i % ICONS.length], text }));
   const [visible, setVisible] = useState(true);
   const [paused, setPaused] = useState(false);
   if (!visible) return null;
