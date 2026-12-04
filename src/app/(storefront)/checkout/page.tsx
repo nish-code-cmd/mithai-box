@@ -35,6 +35,7 @@ export default function CheckoutPage() {
   const [account, setAccount] = useState<{ email: string } | null>(null);
   const [saved, setSaved] = useState<any[]>([]);
   const [savedId, setSavedId] = useState('');
+  const [saveAddr, setSaveAddr] = useState(true);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -105,6 +106,15 @@ export default function CheckoutPage() {
       }
 
       const { orderId, orderNumber, razorpayOrderId, amount, currency, razorpayKeyId } = data.data;
+
+      // Remember a new address for next time (best effort: never blocks the payment).
+      if (account && saveAddr && !savedId) {
+        void fetch('/api/addresses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fullName: shippingAddress.fullName || contact.name, phone: shippingAddress.phone || contact.phone, addressLine1: shippingAddress.addressLine1, addressLine2: shippingAddress.addressLine2, city: shippingAddress.city, state: shippingAddress.state, pincode: shippingAddress.pincode, isDefault: saved.length === 0 }),
+        }).catch(() => {});
+      }
 
       // 2. Open Razorpay or fallback to mock dev payment
       if (typeof window !== 'undefined' && (window as any).Razorpay && razorpayKeyId) {
@@ -327,6 +337,12 @@ export default function CheckoutPage() {
                     />
                   </div>
                 </div>
+                {account && !savedId && (
+                  <label className="flex items-center gap-2 text-xs text-stone-700">
+                    <input type="checkbox" checked={saveAddr} onChange={(e) => setSaveAddr(e.target.checked)} className="h-4 w-4 accent-[#681C2D]" />
+                    Save this address to my account for next time
+                  </label>
+                )}
               </div>
             </div>
 

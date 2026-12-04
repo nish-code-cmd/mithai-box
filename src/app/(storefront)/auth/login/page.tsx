@@ -197,6 +197,10 @@ function AuthForm() {
                 <h1 className="font-display text-3xl font-bold text-[#24201F]">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
                 <p className="mt-1 text-sm text-[#6B6663]">{mode === 'login' ? `Sign in to your ${BUSINESS.brand} account.` : 'Track orders, save favourites and reorder faster.'}</p>
 
+                {sp.get('loggedOut') === '1' && (
+                  <p role="status" className="mt-4 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm font-medium text-emerald-800">You have been signed out safely.</p>
+                )}
+
                 <div aria-live="assertive">
                   {error && (
                     <div ref={alertRef} tabIndex={-1} role="alert" className="mt-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 outline-none">

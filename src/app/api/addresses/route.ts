@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { consumePersistentRateLimit } from '@/lib/security/rate-limit';
+import { isTrustedMutation } from '@/lib/security/request';
+import { AddressInput, MAX_SAVED_ADDRESSES } from '@/lib/validation/address';
 
 export async function GET() {
   try {
@@ -19,7 +22,7 @@ export async function GET() {
       .order('is_default', { ascending: false });
 
     if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+      return NextResponse.json({ success: false, error: 'Could not load addresses' }, { status: 500 });
     }
 
     return NextResponse.json({
@@ -37,50 +40,41 @@ export async function GET() {
       })),
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
+    if (!isTrustedMutation(request)) return NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 });
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
 
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    const rl = await consumePersistentRateLimit({ namespace: 'address-write', identifier: user.id, limit: 40, windowMs: 60 * 60 * 1000 });
+    if (!rl.allowed) return NextResponse.json({ success: false, error: 'Too many changes. Please try again later.' }, { status: 429 });
 
-    const body = await request.json();
-    const { fullName, name, phone, addressLine1, line1, addressLine2, line2, city, state, pincode, isDefault } = body;
+    const parsed = AddressInput.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Invalid address' }, { status: 400 });
+    const b = parsed.data;
 
     const admin = getAdminClient();
+    const { count } = await admin.from('addresses').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+    if ((count ?? 0) >= MAX_SAVED_ADDRESSES) return NextResponse.json({ success: false, error: `You can save up to ${MAX_SAVED_ADDRESSES} addresses. Delete one first.` }, { status: 400 });
 
-    if (isDefault) {
-      await admin.from('addresses').update({ is_default: false }).eq('user_id', user.id);
-    }
-
+    if (b.isDefault) await admin.from('addresses').update({ is_default: false }).eq('user_id', user.id);
     const { data: created, error } = await admin
       .from('addresses')
-      .insert({
-        user_id: user.id,
-        name: fullName || name || 'Customer',
-        phone: phone || '',
-        line1: addressLine1 || line1 || '',
-        line2: addressLine2 || line2 || null,
-        city: city || '',
-        state: state || '',
-        pincode: pincode || '',
-        is_default: !!isDefault,
-      })
+      .insert({ user_id: user.id, name: b.name, phone: b.phone, line1: b.line1, line2: b.line2, city: b.city, state: b.state, pincode: b.pincode, is_default: b.isDefault })
       .select()
       .single();
-
     if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+      console.error('[addresses POST]', error.message);
+      return NextResponse.json({ success: false, error: 'Could not save the address' }, { status: 400 });
     }
-
     return NextResponse.json({ success: true, data: created }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
+  } catch (err) {
+    console.error('[addresses POST]', err);
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

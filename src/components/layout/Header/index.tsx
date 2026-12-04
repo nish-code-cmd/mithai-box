@@ -111,8 +111,9 @@ export function Header() {
     try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* fall through */ }
     try { await createClient().auth.signOut(); } catch { /* noop */ }
     setSignedIn(false);
-    router.push('/');
-    router.refresh();
+    // Forget this person's cart on this device, then land on the sign-in page with a clean state.
+    try { localStorage.removeItem('mb_cart_storage'); } catch { /* noop */ }
+    window.location.assign('/auth/login?loggedOut=1');
   };
 
   const toggleDrawer = () => {

@@ -9,7 +9,7 @@ async function signOutAndRedirect(request: NextRequest) {
   } catch {
     /* best effort */
   }
-  return NextResponse.redirect(new URL('/', request.url), { status: 303 });
+  return NextResponse.redirect(new URL('/auth/login?loggedOut=1', request.url), { status: 303 });
 }
 
 // GET is intentionally not a sign-out (prevents logout via <img src> / link prefetch).
