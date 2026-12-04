@@ -5,15 +5,11 @@ import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { consumePersistentRateLimit } from '@/lib/security/rate-limit';
 import { fail, ok } from '@/lib/api';
+import { checkPassword } from '@/lib/security/password';
+import { logAudit } from '@/lib/security/audit';
+import { createAdminSessionToken, setAdminSessionCookie } from '@/lib/auth/session';
 
-const NewPasswordSchema = z
-  .string()
-  .min(12, 'Password must be at least 12 characters')
-  .max(128)
-  .regex(/[A-Z]/, 'Add an uppercase letter')
-  .regex(/[a-z]/, 'Add a lowercase letter')
-  .regex(/[0-9]/, 'Add a number')
-  .regex(/[^A-Za-z0-9]/, 'Add a special character');
+const NewPasswordSchema = z.string().max(128);
 
 const Body = z.object({ currentPassword: z.string().min(1, 'Enter your current password').max(128), newPassword: NewPasswordSchema });
 
@@ -29,6 +25,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid request');
   const { currentPassword, newPassword } = parsed.data;
   if (currentPassword === newPassword) return fail('Choose a password different from the current one');
+  const weak = checkPassword(newPassword, 'admin', { email: g.admin.email, name: g.admin.name });
+  if (weak) return fail(weak);
 
   // Verify the current password on a throwaway client so this request's own session cookies are untouched.
   const verifier = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
@@ -40,5 +38,10 @@ export async function POST(request: NextRequest) {
 
   const { error } = await getAdminClient().auth.admin.updateUserById(g.admin.id, { password: newPassword });
   if (error) return fail('Could not update the password. Please try again.', 500);
+
+  // Every other device is signed out; this one gets a fresh session.
+  await getAdminClient().from('profiles').update({ sessions_valid_after: new Date().toISOString() }).eq('id', g.admin.id);
+  await setAdminSessionCookie(await createAdminSessionToken({ id: g.admin.id, email: g.admin.email, name: g.admin.name, role: g.admin.role }));
+  await logAudit({ action: 'admin.password_changed', userId: g.admin.id, entity: 'profile', entityId: g.admin.id, request });
   return ok({ changed: true });
 }

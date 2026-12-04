@@ -5,6 +5,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { fail, ok } from '@/lib/api';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { SiteContentSchema } from '@/lib/site-profile';
+import { logAudit } from '@/lib/security/audit';
 import { SITE_CONTENT_TAG } from '@/lib/site-content';
 
 /** Keys the admin UI may write. Everything else is rejected. */
@@ -72,6 +73,7 @@ export async function PUT(request: NextRequest) {
       .select()
       .single();
     if (error) return fail(error.message);
+    await logAudit({ action: 'settings.updated', userId: g.admin.id, entity: 'settings', entityId: key, request });
     if (key === 'site_content') {
       // The public pages are cached: refresh them so the owner sees the change immediately.
       revalidateTag(SITE_CONTENT_TAG, 'max');

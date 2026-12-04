@@ -34,9 +34,6 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: {
-    agentUpgrade: 'security',
-  },
   images: {
     remotePatterns: [{ protocol: 'https', hostname: '**' }],
     dangerouslyAllowSVG: false,
@@ -47,6 +44,14 @@ const nextConfig: NextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      // Private areas must never be stored by browsers, proxies or the back/forward cache.
+      ...['/admin/:path*', '/account/:path*', '/auth/:path*', '/checkout/:path*', '/api/:path*'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, max-age=0' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      })),
     ];
   },
 };

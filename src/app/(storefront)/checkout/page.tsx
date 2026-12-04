@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCartStore } from '@/features/cart/store';
 import { ShieldCheck, Lock, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
@@ -29,6 +30,35 @@ export default function CheckoutPage() {
   });
 
   const [billingSame, setBillingSame] = useState(true);
+
+  // Signed-in customers: the account's email/name/phone and saved addresses fill the form automatically.
+  const [account, setAccount] = useState<{ email: string } | null>(null);
+  const [saved, setSaved] = useState<any[]>([]);
+  const [savedId, setSavedId] = useState('');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [me, ad] = await Promise.all([fetch('/api/users/me'), fetch('/api/addresses')]);
+        if (!alive || !me.ok) return;
+        const m = (await me.json())?.data;
+        if (!m?.email) return;
+        setAccount({ email: m.email });
+        setContact((c) => ({ name: c.name || m.name || '', email: m.email, phone: c.phone || (m.phone ? String(m.phone).replace(/\D/g, '').slice(-10) : '') }));
+        const list: any[] = ad.ok ? ((await ad.json())?.data ?? []) : [];
+        if (!alive) return;
+        setSaved(list);
+        const d = list.find((a) => a.isDefault) ?? list[0];
+        if (d) applySaved(d);
+      } catch { /* guests simply fill the form by hand */ }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  function applySaved(a: any) {
+    setSavedId(a.id);
+    setShippingAddress((p) => ({ ...p, fullName: a.fullName ?? '', phone: a.phone ? String(a.phone).replace(/\D/g, '').slice(-10) : '', addressLine1: a.addressLine1 ?? '', addressLine2: a.addressLine2 ?? '', city: a.city ?? '', state: a.state ?? p.state, pincode: a.pincode ?? '' }));
+  }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -173,6 +203,11 @@ export default function CheckoutPage() {
                 Contact Information
               </h2>
 
+              {account ? (
+                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Signed in as <strong>{account.email}</strong>. Your order confirmation and tracking go to this email.</p>
+              ) : (
+                <p className="rounded-lg bg-[#FAF7F0] px-3 py-2 text-xs text-stone-600">Have an account? <Link href="/auth/login?returnUrl=/checkout" className="font-semibold text-[#681C2D] underline">Sign in</Link> to fill this in automatically.</p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-stone-700 mb-1">Full Name *</label>
@@ -182,6 +217,7 @@ export default function CheckoutPage() {
                     value={contact.name}
                     onChange={(e) => setContact({ ...contact, name: e.target.value })}
                     className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm"
+                    autoComplete="name"
                     placeholder="Enter full name"
                   />
                 </div>
@@ -191,8 +227,10 @@ export default function CheckoutPage() {
                     type="email"
                     required
                     value={contact.email}
+                    readOnly={!!account}
+                    autoComplete="email"
                     onChange={(e) => setContact({ ...contact, email: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm"
+                    className={`w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm ${account ? 'bg-[#FAF7F0] text-stone-500' : ''}`}
                     placeholder="order@example.com"
                   />
                 </div>
@@ -205,6 +243,7 @@ export default function CheckoutPage() {
                     value={contact.phone}
                     onChange={(e) => setContact({ ...contact, phone: e.target.value })}
                     className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm"
+                    autoComplete="tel"
                     placeholder="10-digit mobile number"
                   />
                 </div>
@@ -219,6 +258,15 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="space-y-4">
+                {saved.length > 0 && (
+                  <div>
+                    <label htmlFor="saved-address" className="block text-xs font-semibold text-stone-700 mb-1">Use a saved address</label>
+                    <select id="saved-address" value={savedId} onChange={(e) => { const a = saved.find((x) => x.id === e.target.value); if (a) applySaved(a); else setSavedId(''); }} className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm bg-white">
+                      {saved.map((a) => <option key={a.id} value={a.id}>{a.fullName} · {a.addressLine1}, {a.city} {a.pincode}</option>)}
+                      <option value="">Enter a new address</option>
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1">Street Address Line 1 *</label>
                   <input
@@ -227,6 +275,7 @@ export default function CheckoutPage() {
                     value={shippingAddress.addressLine1}
                     onChange={(e) => setShippingAddress({ ...shippingAddress, addressLine1: e.target.value })}
                     className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm"
+                    autoComplete="address-line1"
                     placeholder="House/Shop number, Building, Street"
                   />
                 </div>
@@ -237,6 +286,7 @@ export default function CheckoutPage() {
                     value={shippingAddress.addressLine2}
                     onChange={(e) => setShippingAddress({ ...shippingAddress, addressLine2: e.target.value })}
                     className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm"
+                    autoComplete="address-line2"
                     placeholder="Landmark, Area"
                   />
                 </div>
@@ -249,7 +299,8 @@ export default function CheckoutPage() {
                       value={shippingAddress.city}
                       onChange={(e) => setShippingAddress({ ...shippingAddress, city: e.target.value })}
                       className="w-full px-3 py-2 border border-[#EDE4D6] rounded text-sm"
-                      placeholder="City"
+                      autoComplete="address-level2"
+                    placeholder="City"
                     />
                   </div>
                   <div>

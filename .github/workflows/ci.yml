@@ -30,6 +30,8 @@ jobs:
           cache: 'pnpm'
       - name: Install dependencies (lockfile must be up to date)
         run: pnpm install --frozen-lockfile
+      - name: Secret scan (no credentials in Git)
+        run: pnpm security:scan
       - name: Typecheck
         run: pnpm typecheck
       - name: Lint (errors fail the build; warnings are reported)

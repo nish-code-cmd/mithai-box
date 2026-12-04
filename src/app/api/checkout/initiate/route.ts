@@ -86,7 +86,8 @@ export async function POST(request: NextRequest) {
       calculation: calc,
       orderNumber,
       razorpayOrderId,
-      shippingAddress: { ...parsed.data.shippingAddress, contact: parsed.data.contact },
+      // A signed-in customer's order always carries the account email (never a value typed into the form).
+      shippingAddress: { ...parsed.data.shippingAddress, contact: { ...parsed.data.contact, ...(user?.email ? { email: user.email } : {}) } },
     });
     if (!order) return NextResponse.json({ success: false, error: 'Failed to create order' }, { status: 500 });
 

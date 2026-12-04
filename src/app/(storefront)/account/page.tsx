@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getCustomerSession } from '@/lib/auth/session';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { Package, MapPin, Heart, LogOut, ChevronRight } from 'lucide-react';
+import { ChangePasswordForm } from '@/components/account/ChangePasswordForm';
 import { EditProfileForm } from '@/components/account/EditProfileForm';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 
@@ -65,6 +66,8 @@ export default async function AccountPage() {
           email={session.user.email}
           initial={{ name: profile?.name ?? session.user.name ?? '', phone: profile?.phone ?? '', company: profile?.company ?? '', gstin: profile?.gstin ?? '' }}
         />
+
+        <div className="mb-8"><ChangePasswordForm /></div>
 
         {/* Quick Nav Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">

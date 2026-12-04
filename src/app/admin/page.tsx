@@ -62,6 +62,50 @@ export default async function AdminDashboardPage() {
         <Stat label="New Enquiries" value={s.newEnquiries} hint="Open wholesale pipeline →" href="/admin/enquiries" icon={MessageSquare} />
       </div>
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="rounded-2xl border border-[#EDE4D6] bg-white p-4 shadow-sm sm:p-5 lg:col-span-8">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#24211F]">Sales, last 7 days</h2>
+              <p className="text-[11px] text-stone-500">Paid orders only</p>
+            </div>
+            <div className="flex gap-4 text-right">
+              <div><p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Today</p><p className="font-display text-lg font-bold text-[#681C2D]">{inr(s.today.revenue)}</p></div>
+              <div><p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">Orders today</p><p className="font-display text-lg font-bold text-[#24211F]">{s.today.orders}</p></div>
+              <div><p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">New customers</p><p className="font-display text-lg font-bold text-[#24211F]">{s.today.newCustomers}</p></div>
+            </div>
+          </div>
+          {(() => {
+            const max = Math.max(1, ...s.daily.map((d) => d.revenue));
+            return (
+              <div className="flex h-36 items-end gap-2" role="img" aria-label={`Revenue per day: ${s.daily.map((d) => `${d.label} ${inr(d.revenue)}`).join(', ')}`}>
+                {s.daily.map((d, i) => (
+                  <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${d.label}: ${inr(d.revenue)} · ${d.orders} orders`}>
+                    <span className="text-[9px] font-semibold text-stone-500">{d.revenue ? inr(d.revenue) : ''}</span>
+                    <div className={`w-full rounded-t-md ${i === s.daily.length - 1 ? 'bg-[#681C2D]' : 'bg-[#681C2D]/35'}`} style={{ height: `${Math.max(d.revenue ? 6 : 2, (d.revenue / max) * 100)}%` }} />
+                    <span className="text-[10px] font-medium text-stone-500">{d.label}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+        <div className="rounded-2xl border border-[#EDE4D6] bg-white p-5 shadow-sm lg:col-span-4">
+          <h2 className="mb-3 font-display text-lg font-bold text-[#24211F]">Best sellers (7 days)</h2>
+          {s.topProducts.length ? (
+            <ol className="space-y-2.5">
+              {s.topProducts.map((p, i) => (
+                <li key={p.name} className="flex items-center gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FAF7F0] text-[11px] font-bold text-[#681C2D]">{i + 1}</span>
+                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-stone-800">{p.name}</p><p className="text-[10px] text-stone-400">{p.qty} sold</p></div>
+                  <span className="text-xs font-bold text-stone-900">{inr(p.revenue)}</span>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="py-6 text-center text-xs text-stone-400">No paid orders in the last 7 days.</p>}
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-[#EDE4D6] bg-white p-5 shadow-sm">
         <h2 className="mb-3 font-display text-lg font-bold text-[#24211F]">Order pipeline</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

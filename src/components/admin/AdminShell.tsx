@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Package, ShoppingCart, Warehouse, Users, Tag, MessageSquare,
-  Settings, LogOut, FolderTree, ShoppingBag, X, ExternalLink, ChevronRight,
+  Settings, LogOut, FolderTree, ShoppingBag, X, ExternalLink, ChevronRight, ShieldCheck,
 } from 'lucide-react';
 import HamburgerIcon from '@/components/ui/HamburgerIcon';
 import { useDrawer } from '@/hooks/useDrawer';
@@ -35,7 +35,7 @@ const GROUPS = [
       { label: 'Enquiries', href: '/admin/enquiries', icon: MessageSquare },
     ],
   },
-  { title: 'System', items: [{ label: 'Settings', href: '/admin/settings', icon: Settings }] },
+  { title: 'System', items: [{ label: 'Settings', href: '/admin/settings', icon: Settings }, { label: 'Security', href: '/admin/security', icon: ShieldCheck }] },
 ];
 const ALL = GROUPS.flatMap((g) => g.items);
 

@@ -5,7 +5,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { signAdminToken, verifyAdminToken } from './admin-token';
 
 const ADMIN_SESSION_TTL_SECONDS = parseInt(process.env.ADMIN_SESSION_TTL_SECONDS ?? '28800', 10);
-const ADMIN_COOKIE_NAME = 'mb_admin_session';
+export const ADMIN_COOKIE_NAME = 'mb_admin_session';
 const ADMIN_MARKER_COOKIE = 'mb_is_admin';
 
 export interface IUser {
@@ -83,6 +83,7 @@ export async function createAdminSessionToken(admin: { id: string; email: string
       email: admin.email,
       name: admin.name,
       role: admin.role,
+      iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS,
     },
     adminSecret()
@@ -132,6 +133,14 @@ export async function getAdminSession(): Promise<{ sessionId: string; admin: IAd
       .maybeSingle();
 
     if (!profile || !profile.is_active || !['admin', 'superadmin'].includes(profile.role)) return null;
+
+    // "Sign out everywhere" / password change revoke every session issued before this moment.
+    // Tolerates a database that has not run the security migration yet (column missing => no revocation check).
+    const { data: rev, error: revErr } = await getAdminClient().from('profiles').select('sessions_valid_after').eq('id', payload.sub).maybeSingle();
+    if (!revErr && rev?.sessions_valid_after) {
+      const validAfter = Math.floor(new Date(rev.sessions_valid_after).getTime() / 1000);
+      if (!payload.iat || payload.iat < validAfter) return null;
+    }
 
     return {
       sessionId: payload.sub,

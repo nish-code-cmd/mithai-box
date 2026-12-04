@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { consumePersistentRateLimit } from '@/lib/security/rate-limit';
+import { checkPassword } from '@/lib/security/password';
 import { getClientIp, isTrustedMutation } from '@/lib/security/request';
 
 /** Local development only: expose the real cause so setup problems are diagnosable. Never in production. */
@@ -12,12 +13,7 @@ const RegisterSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required').max(100),
   email: z.string().trim().toLowerCase().email('Please enter a valid email address').max(254),
   phone: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().regex(/^[+\d][\d\s-]{6,17}$/, 'Enter a valid phone number').optional()),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters long')
-    .max(72, 'Password is too long')
-    .regex(/[A-Za-z]/, 'Password must include a letter')
-    .regex(/\d/, 'Password must include a number'),
+  password: z.string().max(72, 'Password is too long'),
 });
 
 export async function POST(request: NextRequest) {
@@ -29,6 +25,8 @@ export async function POST(request: NextRequest) {
     const parsed = RegisterSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, { status: 400 });
     const { name, email, phone, password } = parsed.data;
+    const weak = checkPassword(password, 'customer', { email, name });
+    if (weak) return NextResponse.json({ error: weak }, { status: 400 });
 
     const admin = getAdminClient();
     const { data: authData, error: authError } = await admin.auth.admin.createUser({

@@ -21,6 +21,10 @@ export interface DashboardStats {
   lowStock: LowStockItem[];
   statusBreakdown: Record<string, number>;
   recentOrders: Record<string, any>[];
+  /** last 7 days (oldest first), paid orders only, in the shop's local calendar days */
+  daily: { label: string; revenue: number; orders: number }[];
+  today: { revenue: number; orders: number; newCustomers: number };
+  topProducts: { name: string; qty: number; revenue: number }[];
 }
 
 /** Single source of truth for the Overview dashboard (page + /api/admin/dashboard). */
@@ -42,6 +46,35 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .order('created_at', { ascending: false })
       .limit(8),
   ]);
+
+  // 7-day sales trend, today's numbers and best sellers (paid orders only). Days are bucketed in India time.
+  const dayKey = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+  const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
+  const [weekOrders, weekCustomers] = await Promise.all([
+    admin.from('orders').select('id, grand_total, created_at').eq('payment_status', 'paid').gte('created_at', weekAgo),
+    admin.from('profiles').select('id, created_at').eq('role', 'customer').gte('created_at', weekAgo),
+  ]);
+  const days: { key: string; label: string; revenue: number; orders: number }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400_000);
+    days.push({ key: dayKey(d), label: new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(d), revenue: 0, orders: 0 });
+  }
+  for (const o of weekOrders.data ?? []) {
+    const slot = days.find((d) => d.key === dayKey(new Date(o.created_at)));
+    if (slot) { slot.revenue += Number(o.grand_total ?? 0); slot.orders += 1; }
+  }
+  const todayKey = days[days.length - 1].key;
+  const newCustomers = (weekCustomers.data ?? []).filter((c: any) => dayKey(new Date(c.created_at)) === todayKey).length;
+  const ids = (weekOrders.data ?? []).map((o: any) => o.id);
+  const topMap = new Map<string, { name: string; qty: number; revenue: number }>();
+  if (ids.length) {
+    const { data: lines } = await admin.from('order_items').select('product_name, quantity, total_price').in('order_id', ids);
+    for (const l of lines ?? []) {
+      const cur = topMap.get(l.product_name) ?? { name: l.product_name, qty: 0, revenue: 0 };
+      cur.qty += Number(l.quantity ?? 0); cur.revenue += Number(l.total_price ?? 0);
+      topMap.set(l.product_name, cur);
+    }
+  }
 
   const statusBreakdown: Record<string, number> = {};
   for (const o of orders.data ?? []) statusBreakdown[o.status] = (statusBreakdown[o.status] ?? 0) + 1;
@@ -69,5 +102,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     })),
     statusBreakdown,
     recentOrders: recent.data ?? [],
+    daily: days.map(({ label, revenue, orders }) => ({ label, revenue, orders })),
+    today: { revenue: days[days.length - 1].revenue, orders: days[days.length - 1].orders, newCustomers },
+    topProducts: [...topMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5),
   };
 }

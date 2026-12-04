@@ -64,6 +64,12 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(adminLoginUrl);
   }
 
+  // Admin API: reject anything without an admin cookie before it reaches a handler (each handler still verifies the
+  // signature, expiry, live role and revocation). Only the login endpoint is open.
+  if (pathname.startsWith('/api/admin') && pathname !== '/api/admin/auth/login' && !request.cookies.get('mb_admin_session')?.value) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   // Prevent logged-in users from hitting auth pages
   if (pathname === '/auth/login' && user) {
     const returnUrl = request.nextUrl.searchParams.get('returnUrl') || '/account';

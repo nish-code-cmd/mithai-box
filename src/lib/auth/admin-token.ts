@@ -11,6 +11,8 @@ export interface AdminTokenPayload {
   role: 'admin' | 'superadmin';
   /** expiry, unix seconds */
   exp: number;
+  /** issued-at, unix seconds (lets the server revoke every older session) */
+  iat?: number;
 }
 
 const b64u = (buf: Buffer) => buf.toString('base64url');
