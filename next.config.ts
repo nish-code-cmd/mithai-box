@@ -34,6 +34,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: 'security',
+  },
   images: {
     remotePatterns: [{ protocol: 'https', hostname: '**' }],
     dangerouslyAllowSVG: false,
