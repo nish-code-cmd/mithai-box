@@ -127,7 +127,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
   );
 
   return (
-    <form onSubmit={submit} className="mx-auto w-full max-w-5xl space-y-6 p-5 sm:p-8">
+    <form onSubmit={submit} className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:space-y-6 sm:p-6 lg:p-10">
       <Link href="/admin/products" className="inline-flex items-center gap-1.5 text-xs text-stone-600 hover:text-[#681C2D]"><ArrowLeft size={14} /> Back to products</Link>
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-bold text-[#24211F]">{editing ? 'Edit product' : 'Add product'}</h1>

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminSettingsPage() {
   return (
-    <div className="p-6 sm:p-10 space-y-8 max-w-5xl mx-auto w-full">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-6 sm:space-y-8 max-w-5xl mx-auto w-full">
       <div>
         <h1 className="font-display text-3xl font-bold text-[#24211F]">Store Settings & Business Identity</h1>
         <p className="text-xs text-stone-500 mt-1">

@@ -104,7 +104,7 @@ export default function AdminOrderDetailPage() {
   const needsDispatch = newStatus === 'shipped' || order.status === 'shipped' || order.status === 'delivered';
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-5 sm:p-8">
+    <div className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:space-y-6 sm:p-6 lg:p-10">
       <Link href="/admin/orders" className="inline-flex items-center gap-1.5 text-xs text-stone-600 hover:text-[#681C2D]">
         <ArrowLeft size={14} /> Back to Orders
       </Link>

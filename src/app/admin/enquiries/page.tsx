@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Pager from '@/components/admin/Pager';
+import { usePaged } from '@/hooks/usePaged';
 import { X, Paperclip, Mail, Phone } from 'lucide-react';
 
 const STATUSES = ['new', 'contacted', 'quoted', 'closed'] as const;
@@ -12,6 +14,7 @@ export default function AdminEnquiriesPage() {
   const [items, setItems] = useState<any[]>([]);
   const [filter, setFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
+  const paged = usePaged(items, 10, filter);
   const [sel, setSel] = useState<any | null>(null);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -56,7 +59,7 @@ export default function AdminEnquiriesPage() {
   const isImage = (u?: string | null) => !!u && /\.(png|jpe?g|webp|avif)(\?|$)/i.test(u);
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
       <div>
         <h1 className="font-display text-3xl font-bold text-[#24211F]">Wholesale Enquiries CRM</h1>
         <p className="mt-1 text-xs text-stone-500">Bulk-order requirements and custom branding requests — new → contacted → quoted → closed</p>
@@ -70,21 +73,21 @@ export default function AdminEnquiriesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-[#EDE4D6] bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-xs">
+          <table className="adm-table w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#EDE4D6] bg-[#FAF7F0] font-semibold text-stone-600">
                 <th className="p-4">Date</th><th className="p-4">Contact</th><th className="p-4">Company</th><th className="p-4">Requirement</th><th className="p-4">Status</th><th className="p-4 text-right">Open</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDE4D6]">
-              {items.map((e) => (
+              {paged.slice.map((e) => (
                 <tr key={e.id} className="cursor-pointer transition-colors hover:bg-[#FAF7F0]" onClick={() => open(e)}>
-                  <td className="p-4 text-stone-500">{new Date(e.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
-                  <td className="p-4"><p className="font-bold text-stone-900">{e.name}</p><p className="text-[10px] text-stone-400">{e.phone ? `${e.phone} • ` : ''}{e.email}</p></td>
-                  <td className="p-4 font-medium text-stone-700">{e.company || '—'}</td>
-                  <td className="max-w-xs p-4 text-stone-600"><p className="truncate">{[e.box_type, e.quantity ? `${e.quantity} pcs` : null].filter(Boolean).join(' · ') || e.message || '—'}</p>{e.artwork_url && <span className="inline-flex items-center gap-1 text-[10px] text-[#681C2D]"><Paperclip size={10} /> artwork attached</span>}</td>
-                  <td className="p-4"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${TONE[e.status] ?? 'bg-stone-100'}`}>{e.status}</span></td>
-                  <td className="p-4 text-right font-semibold text-[#681C2D]">View</td>
+                  <td data-label="Date" className="adm-primary p-4 text-stone-500">{new Date(e.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
+                  <td data-label="Contact" className="p-4"><p className="font-bold text-stone-900">{e.name}</p><p className="text-[10px] text-stone-400">{e.phone ? `${e.phone} • ` : ''}{e.email}</p></td>
+                  <td data-label="Company" className="p-4 font-medium text-stone-700">{e.company || '—'}</td>
+                  <td data-label="Requirement" className="max-w-xs p-4 text-stone-600"><p className="truncate">{[e.box_type, e.quantity ? `${e.quantity} pcs` : null].filter(Boolean).join(' · ') || e.message || '—'}</p>{e.artwork_url && <span className="inline-flex items-center gap-1 text-[10px] text-[#681C2D]"><Paperclip size={10} /> artwork attached</span>}</td>
+                  <td data-label="Status" className="p-4"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${TONE[e.status] ?? 'bg-stone-100'}`}>{e.status}</span></td>
+                  <td data-label="Open" className="adm-actions p-4 text-right font-semibold text-[#681C2D]">View</td>
                 </tr>
               ))}
               {!loading && items.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-stone-400">No enquiries found.</td></tr>}
@@ -92,11 +95,12 @@ export default function AdminEnquiriesPage() {
             </tbody>
           </table>
         </div>
+        <Pager page={paged.page} pageSize={10} total={paged.total} onPage={paged.setPage} />
       </div>
 
       {sel && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50" role="dialog" aria-modal="true" onClick={() => setSel(null)}>
-          <div className="h-full w-full max-w-md space-y-4 overflow-y-auto bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 adm-overlay" role="dialog" aria-modal="true" onClick={() => setSel(null)}>
+          <div className="adm-sheet h-full w-full max-w-md space-y-4 overflow-y-auto bg-white p-5 sm:p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="font-display text-xl font-bold text-[#24211F]">{sel.name}</h2>

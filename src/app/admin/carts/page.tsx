@@ -1,11 +1,17 @@
 import React from 'react';
 import Link from 'next/link';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { Users, ShoppingCart, Package, TrendingUp, ArrowLeft } from 'lucide-react';
+import { Users, ShoppingCart, Package, TrendingUp } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import Pager from '@/components/admin/Pager';
+import { parsePage, totalPagesFor } from '@/lib/pagination';
+
+const PAGE_SIZE = 8;
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminCartsPage() {
+export default async function AdminCartsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = parsePage((await searchParams).page);
   const adminClient = getAdminClient();
 
   // Fetch cart items with related profile and product data
@@ -13,7 +19,7 @@ export default async function AdminCartsPage() {
     .from('cart_items')
     .select('*, profiles(id, name, email, phone), products(id, name, sku, base_price, images)')
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(500);
 
   const items = cartItems || [];
 
@@ -35,17 +41,20 @@ export default async function AdminCartsPage() {
   const carts = Object.entries(cartsByUser).map(([userId, v]) => ({ userId, ...v }));
   const totalCartValue = carts.reduce((s, c) => s + c.total, 0);
   const avgCartValue = carts.length > 0 ? totalCartValue / carts.length : 0;
+  const totalPages = totalPagesFor(carts.length, PAGE_SIZE);
+  if (page > totalPages) redirect(totalPages > 1 ? `/admin/carts?page=${totalPages}` : '/admin/carts');
+  const pageCarts = carts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const totalItems = items.length;
 
   return (
-    <div className="p-6 sm:p-10 space-y-6 max-w-7xl mx-auto w-full">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
       <div>
         <h1 className="font-display text-3xl font-bold text-[#24211F]">Active Carts</h1>
         <p className="text-xs text-stone-500 mt-1">Live snapshot of customer shopping carts and pending purchase intent</p>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
           { label: 'Active Carts', value: carts.length.toString(), icon: ShoppingCart, color: 'text-blue-700 bg-blue-50' },
           { label: 'Total Cart Items', value: totalItems.toString(), icon: Package, color: 'text-purple-700 bg-purple-50' },
@@ -67,7 +76,7 @@ export default async function AdminCartsPage() {
       {/* Cart Table */}
       <div className="bg-white border border-[#EDE4D6] rounded-2xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="adm-table w-full text-left text-xs">
             <thead>
               <tr className="bg-[#FAF7F0] border-b border-[#EDE4D6] text-stone-600 font-semibold">
                 <th className="p-4">Customer</th>
@@ -78,26 +87,26 @@ export default async function AdminCartsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDE4D6]">
-              {carts.map((cart) => (
+              {pageCarts.map((cart) => (
                 <tr key={cart.userId} className="hover:bg-[#FAF7F0] transition-colors">
-                  <td className="p-4">
+                  <td data-label="Customer" className="adm-primary p-4">
                     <div className="font-bold text-stone-900">{cart.profile?.name || 'Guest Customer'}</div>
                     <div className="text-stone-400 mt-0.5">{cart.profile?.email || '—'}</div>
                     {cart.profile?.phone && (
                       <div className="text-stone-400">{cart.profile.phone}</div>
                     )}
                   </td>
-                  <td className="p-4">
+                  <td data-label="Items" className="p-4">
                     <span className="font-bold text-stone-700">{cart.items.length}</span>
                     <span className="text-stone-400 ml-1">item{cart.items.length !== 1 ? 's' : ''}</span>
                   </td>
-                  <td className="p-4 font-bold text-[#681C2D]">
+                  <td data-label="Cart Value" className="p-4 font-bold text-[#681C2D]">
                     ₹{cart.total.toLocaleString('en-IN')}
                   </td>
-                  <td className="p-4 text-stone-600 max-w-[180px] truncate">
+                  <td data-label="Top Item" className="p-4 text-stone-600 max-w-[180px] truncate">
                     {cart.items[0]?.products?.name || '—'}
                   </td>
-                  <td className="p-4 text-stone-400">
+                  <td data-label="Last Updated" className="p-4 text-stone-400">
                     {cart.items[0]?.updated_at
                       ? new Date(cart.items[0].updated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
                       : '—'}
@@ -114,6 +123,7 @@ export default async function AdminCartsPage() {
             </tbody>
           </table>
         </div>
+        <Pager page={page} pageSize={PAGE_SIZE} total={carts.length} basePath="/admin/carts" />
       </div>
     </div>
   );

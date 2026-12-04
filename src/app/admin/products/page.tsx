@@ -3,21 +3,27 @@ import Link from 'next/link';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { Plus, Edit, Eye, Search } from 'lucide-react';
 import { safeSearch } from '@/lib/api';
+import { redirect } from 'next/navigation';
+import Pager from '@/components/admin/Pager';
+import { parsePage, totalPagesFor } from '@/lib/pagination';
+
+const PAGE_SIZE = 10;
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; category?: string }>;
+  searchParams: Promise<{ search?: string; category?: string; page?: string }>;
 }) {
-  const { search, category } = await searchParams;
+  const { search, category, page: pageParam } = await searchParams;
+  const page = parsePage(pageParam);
 
   const adminClient = getAdminClient();
 
   let query = adminClient
     .from('products')
-    .select('*, categories(id, name, slug)')
+    .select('*, categories(id, name, slug)', { count: 'exact' })
     .order('created_at', { ascending: false });
 
   if (category) {
@@ -29,15 +35,18 @@ export default async function AdminProductsPage({
   }
 
   const [productsRes, categoriesRes] = await Promise.all([
-    query,
+    query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
     adminClient.from('categories').select('id, name, slug').eq('is_active', true).order('name'),
   ]);
 
   const products = productsRes.data || [];
   const categories = categoriesRes.data || [];
+  const total = productsRes.count ?? products.length;
+  const totalPages = totalPagesFor(total, PAGE_SIZE);
+  if (page > totalPages) redirect(`/admin/products?${new URLSearchParams({ ...(search ? { search } : {}), ...(category ? { category } : {}), ...(totalPages > 1 ? { page: String(totalPages) } : {}) })}`);
 
   return (
-    <div className="p-6 sm:p-10 space-y-6 max-w-7xl mx-auto w-full">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold text-[#24211F]">Product Catalog</h1>
@@ -52,7 +61,7 @@ export default async function AdminProductsPage({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white border border-[#EDE4D6] rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+      <div className="bg-white border border-[#EDE4D6] rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row gap-3 sm:gap-4 sm:items-center justify-between">
         <form method="GET" className="relative w-full sm:w-80">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
           <input
@@ -60,17 +69,17 @@ export default async function AdminProductsPage({
             name="search"
             defaultValue={search || ''}
             placeholder="Search by box name or SKU..."
-            className="w-full pl-9 pr-4 py-2 border border-[#EDE4D6] rounded-lg text-xs"
+            className="w-full pl-9 pr-4 py-2.5 sm:py-2 border border-[#EDE4D6] rounded-lg text-base sm:text-xs focus:border-[#681C2D] focus:outline-none focus:ring-2 focus:ring-[#681C2D]/15"
           />
         </form>
 
-        <form method="GET" className="flex items-center gap-2 text-xs text-stone-600 w-full sm:w-auto justify-end">
+        <form method="GET" className="flex flex-wrap items-center gap-2 text-xs text-stone-600 w-full sm:w-auto sm:justify-end">
           {search && <input type="hidden" name="search" value={search} />}
           <span>Category:</span>
           <select
             name="category"
             defaultValue={category || ''}
-            className="px-3 py-1.5 border border-[#EDE4D6] rounded-lg bg-white text-xs"
+            className="min-w-0 flex-1 sm:flex-none px-3 py-2 sm:py-1.5 border border-[#EDE4D6] rounded-lg bg-white text-base sm:text-xs"
           >
             <option value="">All Categories</option>
             {categories.map((c: any) => (
@@ -86,7 +95,7 @@ export default async function AdminProductsPage({
       {/* Products Table */}
       <div className="bg-white border border-[#EDE4D6] rounded-2xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="adm-table w-full text-left text-xs">
             <thead>
               <tr className="bg-[#FAF7F0] border-b border-[#EDE4D6] text-stone-600 font-semibold">
                 <th className="p-4">Product</th>
@@ -107,7 +116,7 @@ export default async function AdminProductsPage({
 
                   return (
                     <tr key={p.id} className="hover:bg-[#FAF7F0] transition-colors">
-                      <td className="p-4">
+                      <td data-label="Product" className="adm-primary p-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded bg-[#FAF7F0] border border-[#EDE4D6] overflow-hidden flex-shrink-0 flex items-center justify-center text-[10px] text-stone-400">
                             {imgUrl ? (
@@ -122,17 +131,17 @@ export default async function AdminProductsPage({
                           </div>
                         </div>
                       </td>
-                      <td className="p-4 font-mono font-medium text-stone-600">{p.sku || '—'}</td>
-                      <td className="p-4 font-medium text-stone-700">{p.categories?.name || '—'}</td>
-                      <td className="p-4 font-bold text-[#681C2D]">₹{Number(p.base_price).toLocaleString('en-IN')}</td>
-                      <td className="p-4 font-medium">{p.min_order_qty} pcs</td>
-                      <td className="p-4 font-medium">{p.stock}</td>
-                      <td className="p-4">
+                      <td data-label="SKU" className="p-4 font-mono font-medium text-stone-600">{p.sku || '—'}</td>
+                      <td data-label="Category" className="p-4 font-medium text-stone-700">{p.categories?.name || '—'}</td>
+                      <td data-label="Base Price" className="p-4 font-bold text-[#681C2D]">₹{Number(p.base_price).toLocaleString('en-IN')}</td>
+                      <td data-label="MOQ" className="p-4 font-medium">{p.min_order_qty} pcs</td>
+                      <td data-label="Stock" className="p-4 font-medium">{p.stock}</td>
+                      <td data-label="Status" className="p-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${p.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
                           {p.is_active ? 'Active' : 'Draft'}
                         </span>
                       </td>
-                      <td className="p-4 text-right">
+                      <td data-label="Actions" className="adm-actions p-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/products/${p.slug}`}
@@ -164,6 +173,7 @@ export default async function AdminProductsPage({
             </tbody>
           </table>
         </div>
+        <Pager page={page} pageSize={PAGE_SIZE} total={total} basePath="/admin/products" params={{ search, category }} />
       </div>
     </div>
   );

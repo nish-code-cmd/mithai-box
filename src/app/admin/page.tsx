@@ -36,7 +36,7 @@ export default async function AdminDashboardPage() {
   const pipeline = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 p-5 sm:p-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:space-y-8 sm:p-6 lg:p-10">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-3xl font-bold text-[#24211F]">Dashboard Overview</h1>
@@ -53,7 +53,7 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
         <Stat label="Collected Revenue" value={inr(s.totalRevenue)} hint={`${s.paidOrders} paid orders · ${inr(s.totalDiscount)} discounts given`} icon={IndianRupee} tone="green" />
         <Stat label="Total Orders" value={s.totalOrders} hint={`${s.pendingOrders} awaiting payment`} href="/admin/orders" icon={ShoppingCart} />
         <Stat label="Active Products" value={s.activeProducts} hint="Manage catalogue →" href="/admin/products" icon={Package} />
@@ -75,13 +75,13 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[#EDE4D6] bg-white p-5 shadow-sm lg:col-span-8">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="rounded-2xl border border-[#EDE4D6] bg-white p-4 shadow-sm sm:p-5 lg:col-span-8">
+          <div className="mb-2 flex items-center justify-between sm:mb-4">
             <h2 className="font-display text-lg font-bold text-[#24211F]">Recent Orders</h2>
             <Link href="/admin/orders" className="text-xs font-semibold text-[#681C2D] hover:underline">View all</Link>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-xs">
+            <table className="adm-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[#EDE4D6] text-stone-500">
                   <th className="pb-3 font-semibold">Order</th>
@@ -97,17 +97,17 @@ export default async function AdminDashboardPage() {
                   const addr = (o.shipping_address ?? {}) as Record<string, any>;
                   return (
                     <tr key={o.id} className="transition-colors hover:bg-[#FAF7F0]">
-                      <td className="py-3 font-mono font-bold text-[#681C2D]">#{o.order_number}</td>
-                      <td className="py-3">
+                      <td data-label="Order" className="adm-primary py-3 font-mono font-bold text-[#681C2D]">#{o.order_number}</td>
+                      <td data-label="Customer" className="py-3">
                         <p className="font-semibold text-stone-800">{o.profiles?.name || addr.fullName || addr.name || addr.contact?.name || 'Customer'}</p>
                         <p className="text-[10px] text-stone-400">{o.profiles?.phone || addr.phone || addr.contact?.phone || ''}</p>
                       </td>
-                      <td className="py-3 font-bold text-stone-900">{inr(Number(o.grand_total))}</td>
-                      <td className="py-3">
+                      <td data-label="Total" className="py-3 font-bold text-stone-900">{inr(Number(o.grand_total))}</td>
+                      <td data-label="Status" className="py-3">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${ORDER_STATUS_COLORS[o.status] || 'bg-stone-100'}`}>{ORDER_STATUS_LABELS[o.status] || o.status}</span>
                       </td>
-                      <td className={`py-3 text-[10px] font-bold uppercase ${o.payment_status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>{o.payment_status}</td>
-                      <td className="py-3 text-right"><Link href={`/admin/orders/${o.id}`} className="font-semibold text-[#681C2D] hover:underline">Manage</Link></td>
+                      <td data-label="Payment" className={`py-3 text-[10px] font-bold uppercase ${o.payment_status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>{o.payment_status}</td>
+                      <td data-label="Action" className="adm-actions py-3 text-right"><Link href={`/admin/orders/${o.id}`} className="font-semibold text-[#681C2D] hover:underline">Manage</Link></td>
                     </tr>
                   );
                 }) : (

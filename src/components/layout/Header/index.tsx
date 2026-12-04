@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Search, ShoppingCart, Heart, User, X, ChevronDown, ArrowRight, LogOut, Loader2, Phone, MessageCircle } from 'lucide-react';
 import { BUSINESS, CATEGORIES } from '@/lib/constants';
 import { useCartStore } from '@/features/cart/store';
+import HamburgerIcon from '@/components/ui/HamburgerIcon';
+import { useDrawer } from '@/hooks/useDrawer';
 import { createClient } from '@/lib/supabase/client';
 
 const NAV_LINKS = [
@@ -43,6 +45,8 @@ export function Header() {
   const searchInput = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const [drawerTop, setDrawerTop] = useState(64);
 
   useEffect(() => setMounted(true), []);
 
@@ -65,25 +69,8 @@ export function Header() {
   // Close everything on navigation
   useEffect(() => { setDrawer(false); setMega(false); setSearchOpen(false); setQuery(''); }, [pathname]);
 
-  // Drawer: lock scroll, Esc closes, Tab stays inside
-  useEffect(() => {
-    if (!drawer) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const first = drawerRef.current?.querySelector<HTMLElement>('a,button');
-    first?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setDrawer(false); menuBtn.current?.focus(); return; }
-      if (e.key !== 'Tab' || !drawerRef.current) return;
-      const f = drawerRef.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled])');
-      if (!f.length) return;
-      const a = f[0], z = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
-      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, [drawer]);
+  // Drawer: scroll lock, Esc closes, Tab stays inside, focus returns to the button
+  useDrawer(drawer, () => setDrawer(false), drawerRef, menuBtn);
 
   // Search suggestions (debounced, cancels stale requests)
   useEffect(() => {
@@ -126,13 +113,19 @@ export function Header() {
     router.refresh();
   };
 
+  const toggleDrawer = () => {
+    if (!drawer) setDrawerTop(Math.max(0, Math.round(headerRef.current?.getBoundingClientRect().bottom ?? 64)));
+    setDrawer((d) => !d);
+  };
+
   const accountHref = signedIn ? '/account' : '/auth/login';
   const accountLabel = signedIn ? 'Account' : 'Sign In';
 
   return (
     <>
       <header
-        className={`sticky top-0 z-50 border-b bg-white/95 backdrop-blur-md transition-[box-shadow,border-color] duration-300 ${scrolled ? 'border-[#C6A46A]/40 shadow-[0_6px_24px_rgba(36,32,31,0.07)]' : 'border-[#EDE4D6]'}`}
+        ref={headerRef}
+        className={`sticky top-0 z-50 border-b bg-white/95 md:backdrop-blur-md transition-[box-shadow,border-color] duration-300 ${scrolled ? 'border-[#C6A46A]/40 shadow-[0_6px_24px_rgba(36,32,31,0.07)]' : 'border-[#EDE4D6]'}`}
       >
         <div className="mx-auto flex h-16 max-w-[1344px] items-center gap-4 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Logo */}
@@ -220,12 +213,8 @@ export function Header() {
                 <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#681B2D] px-1 text-[10px] font-bold text-white ring-2 ring-white">{itemCount > 99 ? '99+' : itemCount}</span>
               )}
             </Link>
-            <button ref={menuBtn} type="button" aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer} aria-controls="mobile-menu" onClick={() => setDrawer((d) => !d)} className={`${iconBtn} xl:hidden`}>
-              <span aria-hidden className="relative block h-[14px] w-[22px]">
-                <span className={`absolute left-0 h-[2px] w-full rounded bg-current transition-all duration-300 ease-out ${drawer ? 'top-[6px] rotate-45' : 'top-0'}`} />
-                <span className={`absolute left-0 top-[6px] h-[2px] rounded bg-current transition-all duration-300 ease-out ${drawer ? 'w-0 opacity-0' : 'w-[15px] opacity-100'}`} />
-                <span className={`absolute left-0 h-[2px] w-full rounded bg-current transition-all duration-300 ease-out ${drawer ? 'top-[6px] -rotate-45' : 'top-[12px]'}`} />
-              </span>
+            <button ref={menuBtn} type="button" aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer} aria-controls="mobile-menu" onClick={toggleDrawer} className={`${iconBtn} xl:hidden`}>
+              <HamburgerIcon open={drawer} />
             </button>
           </div>
         </div>
@@ -268,44 +257,37 @@ export function Header() {
       </header>
 
       {/* Mobile / tablet drawer */}
-      <div className={`fixed inset-0 z-[60] overflow-hidden xl:hidden ${drawer ? 'visible' : 'invisible pointer-events-none delay-300 [transition-property:visibility]'}`} aria-hidden={!drawer}>
-        <div onClick={() => setDrawer(false)} className={`absolute inset-0 bg-[#24201F]/55 backdrop-blur-[2px] transition-opacity duration-300 ${drawer ? 'opacity-100' : 'opacity-0'}`} />
+      <div style={{ top: drawerTop }} className={`fixed inset-x-0 bottom-0 z-[45] overflow-hidden xl:hidden ${drawer ? 'visible' : 'invisible pointer-events-none delay-300 [transition-property:visibility]'}`} aria-hidden={!drawer} inert={!drawer}>
+        <div onClick={() => setDrawer(false)} className={`absolute inset-0 bg-[#24201F]/55 transition-opacity duration-300 will-change-[opacity] ${drawer ? 'opacity-100' : 'opacity-0'}`} />
         <div
           id="mobile-menu"
           ref={drawerRef}
           role="dialog"
           aria-modal="true"
           aria-label="Navigation menu"
-          className={`absolute right-0 top-0 flex h-full w-[min(88vw,380px)] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none ${drawer ? 'translate-x-0' : 'translate-x-full'}`}
+          tabIndex={-1}
+          className={`outline-none absolute right-0 top-0 flex h-full w-[min(88vw,380px)] flex-col bg-white shadow-2xl transition-transform duration-[340ms] ease-[cubic-bezier(0.22,0.8,0.3,1)] will-change-transform motion-reduce:transition-none ${drawer ? 'translate-x-0' : 'translate-x-full'}`}
         >
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#EDE4D6] px-4">
-            <span className="flex items-center gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/brand/logo-mark.webp" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
-              <span className="font-display text-lg font-bold text-[#681B2D]">{BUSINESS.brand}</span>
-            </span>
-            <button type="button" onClick={() => setDrawer(false)} aria-label="Close menu" className={iconBtn}><X size={22} aria-hidden /></button>
-          </div>
-          <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-2 py-3">
+          <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto overscroll-contain px-2 py-3">
             <ul>
               {NAV_LINKS.map((l, idx) => {
                 const active = isActive(l.href);
                 const stagger = { transitionDelay: drawer ? `${80 + idx * 40}ms` : '0ms' } as React.CSSProperties;
-                const itemCls = `transition-all duration-300 ease-out motion-reduce:transition-none ${drawer ? 'translate-x-0 opacity-100' : 'translate-x-4 opacity-0'}`;
+                const itemCls = `drawer-item motion-reduce:transition-none ${drawer ? 'translate-x-0 opacity-100' : 'translate-x-4 opacity-0'}`;
                 if ('dropdown' in l && l.dropdown) {
                   return (
                     <li key={l.href} style={stagger} className={itemCls}>
                       <button type="button" aria-expanded={mobileProducts} onClick={() => setMobileProducts((v) => !v)} className={`flex w-full items-center justify-between rounded-lg px-4 py-3.5 text-[15px] font-medium ${active ? 'text-[#681B2D]' : 'text-[#24201F]'} hover:bg-[#FAF7EF]`}>
                         {l.label}<ChevronDown size={18} aria-hidden className={`text-[#C6A46A] transition-transform ${mobileProducts ? 'rotate-180' : ''}`} />
                       </button>
-                      {mobileProducts && (
-                        <ul className="mb-1 ml-3 border-l border-[#EDE4D6] pl-2">
+                      <div inert={!mobileProducts} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${mobileProducts ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+                        <ul className="mb-1 ml-3 min-h-0 overflow-hidden border-l border-[#EDE4D6] pl-2">
                           <li><Link href="/products" className="block rounded-lg px-4 py-3 text-sm font-semibold text-[#681B2D] hover:bg-[#FAF7EF]">All products</Link></li>
                           {CATEGORIES.map((c) => (
                             <li key={c.slug}><Link href={`/categories/${c.slug}`} className="block rounded-lg px-4 py-3 text-sm text-[#24201F] hover:bg-[#FAF7EF]">{c.name}</Link></li>
                           ))}
                         </ul>
-                      )}
+                      </div>
                     </li>
                   );
                 }

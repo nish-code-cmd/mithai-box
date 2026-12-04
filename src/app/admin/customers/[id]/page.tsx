@@ -43,7 +43,7 @@ export default async function CustomerDetailPage({
     .reduce((sum: number, o: any) => sum + (o.grand_total || 0), 0);
 
   return (
-    <div className="p-6 sm:p-10 space-y-6 max-w-7xl mx-auto w-full">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
       <Link href="/admin/customers" className="inline-flex items-center gap-1.5 text-xs text-stone-600 hover:text-[#681C2D]">
         <ArrowLeft size={14} /> Back to Customer Directory
       </Link>
@@ -99,7 +99,7 @@ export default async function CustomerDetailPage({
               <span className="text-xs text-stone-500">{orders.length} orders</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="adm-table w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#FAF7F0] border-b border-[#EDE4D6] text-stone-600 font-semibold">
                     <th className="p-4">Order #</th>
@@ -113,22 +113,22 @@ export default async function CustomerDetailPage({
                 <tbody className="divide-y divide-[#EDE4D6]">
                   {orders.map((o: any) => (
                     <tr key={o.id} className="hover:bg-[#FAF7F0] transition-colors">
-                      <td className="p-4 font-mono font-bold text-[#681C2D]">{o.order_number}</td>
-                      <td className="p-4 text-stone-500">
+                      <td data-label="Order #" className="adm-primary p-4 font-mono font-bold text-[#681C2D]">{o.order_number}</td>
+                      <td data-label="Date" className="p-4 text-stone-500">
                         {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </td>
-                      <td className="p-4 font-bold text-stone-900">₹{(o.grand_total || 0).toLocaleString('en-IN')}</td>
-                      <td className="p-4">
+                      <td data-label="Amount" className="p-4 font-bold text-stone-900">₹{(o.grand_total || 0).toLocaleString('en-IN')}</td>
+                      <td data-label="Payment" className="p-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${o.payment_status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
                           {o.payment_status}
                         </span>
                       </td>
-                      <td className="p-4">
+                      <td data-label="Status" className="p-4">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${ORDER_STATUS_COLORS[o.status] || 'bg-stone-100 text-stone-700'}`}>
                           {ORDER_STATUS_LABELS[o.status] || o.status}
                         </span>
                       </td>
-                      <td className="p-4 text-right">
+                      <td data-label="View" className="adm-actions p-4 text-right">
                         <Link href={`/admin/orders/${o.id}`} className="text-[#681C2D] hover:underline font-semibold">
                           Details →
                         </Link>

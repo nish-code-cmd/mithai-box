@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Pager from '@/components/admin/Pager';
+import { usePaged } from '@/hooks/usePaged';
 import { Plus, Edit2, Trash2, Eye, EyeOff, X } from 'lucide-react';
 import ImageUploader from '@/components/admin/ImageUploader';
 
@@ -11,6 +13,7 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').repla
 export default function AdminCategoriesPage() {
   const [cats, setCats] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const paged = usePaged(cats, 10);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState({ ...EMPTY });
@@ -68,7 +71,7 @@ export default function AdminCategoriesPage() {
   const input = 'mt-1 w-full rounded-lg border border-[#EDE4D6] bg-white px-3 py-2 text-xs focus:border-[#B8955A] focus:outline-none focus:ring-2 focus:ring-[#B8955A]/20';
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-5 sm:p-8">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-3xl font-bold text-[#24211F]">Category Management</h1>
@@ -81,30 +84,30 @@ export default function AdminCategoriesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-[#EDE4D6] bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-xs">
+          <table className="adm-table w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#EDE4D6] bg-[#FAF7F0] font-semibold text-stone-600">
                 <th className="w-12 p-4">Order</th><th className="p-4">Category</th><th className="p-4">Slug</th><th className="p-4">Products</th><th className="p-4">Status</th><th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EDE4D6]">
-              {cats.map((c) => (
+              {paged.slice.map((c) => (
                 <tr key={c.id} className="transition-colors hover:bg-[#FAF7F0]">
-                  <td className="p-4 font-mono font-bold text-stone-400">{c.sort_order ?? '—'}</td>
-                  <td className="p-4">
+                  <td data-label="Order" className="adm-primary p-4 font-mono font-bold text-stone-400">{c.sort_order ?? '—'}</td>
+                  <td data-label="Category" className="p-4">
                     <div className="flex items-center gap-2 font-bold text-stone-900">
                       {c.image_url ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={c.image_url} alt="" className="h-9 w-9 rounded-lg border border-[#EDE4D6] object-cover" /> : <div className="h-9 w-9 rounded-lg border border-dashed border-[#EDE4D6] bg-[#FAF7F0]" />}
                       {c.name}
                     </div>
                     {c.description && <div className="mt-0.5 line-clamp-1 max-w-[260px] text-stone-400">{c.description}</div>}
                   </td>
-                  <td className="p-4"><code className="rounded bg-stone-100 px-2 py-1 font-mono text-[11px] text-stone-600">{c.slug}</code></td>
-                  <td className="p-4"><span className="font-bold text-stone-700">{c.product_count}</span></td>
-                  <td className="p-4">
+                  <td data-label="Slug" className="p-4"><code className="rounded bg-stone-100 px-2 py-1 font-mono text-[11px] text-stone-600">{c.slug}</code></td>
+                  <td data-label="Products" className="p-4"><span className="font-bold text-stone-700">{c.product_count}</span></td>
+                  <td data-label="Status" className="p-4">
                     {c.is_active ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Eye size={10} /> Active</span>
                       : <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500"><EyeOff size={10} /> Hidden</span>}
                   </td>
-                  <td className="p-4 text-right">
+                  <td data-label="Actions" className="adm-actions p-4 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openEdit(c)} aria-label={`Edit ${c.name}`} className="rounded-lg p-1.5 text-stone-600 hover:bg-[#EDE4D6]"><Edit2 size={14} /></button>
                       <button onClick={() => remove(c)} aria-label={`Delete ${c.name}`} className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
@@ -117,11 +120,12 @@ export default function AdminCategoriesPage() {
             </tbody>
           </table>
         </div>
+        <Pager page={paged.page} pageSize={10} total={paged.total} onPage={paged.setPage} />
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={save} className="max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 adm-overlay" role="dialog" aria-modal="true">
+          <form onSubmit={save} className="adm-pop max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold text-[#24211F]">{editing ? 'Edit category' : 'New category'}</h2>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded p-1 text-stone-500 hover:bg-stone-100"><X size={18} /></button>

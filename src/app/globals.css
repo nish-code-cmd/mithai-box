@@ -676,3 +676,69 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   .hero-slide .hero-item { opacity: 1; animation: none !important; }
   .hero-slide[data-active='true'] .hero-kenburns { animation: none; }
 }
+
+
+/* ─────────────────────────────────────────────
+   HAMBURGER (transform-only morph) + touch polish
+   ───────────────────────────────────────────── */
+.hb { position: relative; display: block; width: 22px; height: 18px; }
+.hb > i {
+  position: absolute; left: 0; top: 8px; width: 100%; height: 2px; border-radius: 2px;
+  background: currentColor; transform-origin: center;
+  transition: transform 0.34s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.2s ease;
+  will-change: transform;
+}
+.hb > i:nth-child(1) { transform: translate3d(0, -7px, 0); }
+.hb > i:nth-child(3) { transform: translate3d(0, 7px, 0); }
+.hb[data-open='true'] > i:nth-child(1) { transform: translate3d(0, 0, 0) rotate(45deg); }
+.hb[data-open='true'] > i:nth-child(2) { opacity: 0; transform: scaleX(0.2); }
+.hb[data-open='true'] > i:nth-child(3) { transform: translate3d(0, 0, 0) rotate(-45deg); }
+
+button, [role='button'], summary, label[for] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+a { -webkit-tap-highlight-color: transparent; }
+/* No focus ring flash after a tap or click; keyboard users keep it via :focus-visible. */
+button:focus:not(:focus-visible) { outline: none; }
+
+/* Slide-in menus: opening is staggered, closing is instant and only moves/fades (no layout work). */
+.drawer-item { transition: transform 0.36s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.3s ease; }
+
+/* ─────────────────────────────────────────────
+   ADMIN: page entrance + stagger, responsive tables
+   ───────────────────────────────────────────── */
+@keyframes admIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes admRise { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: none; } }
+.adm-enter { animation: admIn 0.25s ease both; }
+.adm-enter > * > * { animation: admRise 0.5s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+.adm-enter > * > *:nth-child(2) { animation-delay: 0.05s; }
+.adm-enter > * > *:nth-child(3) { animation-delay: 0.1s; }
+.adm-enter > * > *:nth-child(4) { animation-delay: 0.15s; }
+.adm-enter > * > *:nth-child(5) { animation-delay: 0.2s; }
+.adm-enter > * > *:nth-child(n + 6) { animation-delay: 0.25s; }
+.adm-row { animation: admRise 0.4s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+
+/* Tables become stacked cards below the desktop breakpoint (the 15rem sidebar leaves tablets too little width).
+   Each <td> needs data-label; give the main cell class adm-primary. */
+@media (max-width: 1023px) {
+  .adm-table, .adm-table tbody { display: block; width: 100%; }
+  .adm-table thead { display: none; }
+  .adm-table tr { display: block; padding: 0.85rem 1rem; border-bottom: 1px solid #ede4d6; }
+  .adm-table tr:last-child { border-bottom: 0; }
+  .adm-table td {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 0.3rem 0 !important; text-align: right; min-height: 1.75rem;
+  }
+  .adm-table td::before { content: attr(data-label); flex: none; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #8a8379; text-align: left; }
+  .adm-table td[data-label=''], .adm-table td:not([data-label])::before { display: none; }
+  .adm-table td[colspan] { display: block; text-align: center; }
+  .adm-table td[colspan]::before { display: none; }
+  .adm-table td.adm-primary { display: block; text-align: left; padding-bottom: 0.5rem !important; }
+  .adm-table td.adm-primary::before { display: none; }
+  .adm-table td.adm-actions { justify-content: flex-end; padding-top: 0.5rem !important; }
+  .adm-table td.adm-actions::before { display: none; }
+}
+
+@keyframes admPop { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes admSheet { from { opacity: 0.4; transform: translate3d(36px, 0, 0); } to { opacity: 1; transform: none; } }
+.adm-overlay { animation: admIn 0.2s ease both; }
+.adm-pop { animation: admPop 0.3s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+.adm-sheet { animation: admSheet 0.34s cubic-bezier(0.22, 0.8, 0.3, 1) both; }

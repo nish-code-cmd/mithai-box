@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Pager from '@/components/admin/Pager';
+import { usePaged } from '@/hooks/usePaged';
 import { Warehouse, AlertTriangle, RefreshCw, History, Plus, Minus, X, CheckCircle2 } from 'lucide-react';
 
 export default function AdminInventoryPage() {
@@ -19,6 +21,8 @@ export default function AdminInventoryPage() {
   const [adjusting, setAdjusting] = useState(false);
   const [adjustError, setAdjustError] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
+  const stockPaged = usePaged(inventories, 10);
+  const logsPaged = usePaged(logs, 10);
 
   const fetchInventory = async () => {
     setLoading(true);
@@ -96,7 +100,7 @@ export default function AdminInventoryPage() {
   };
 
   return (
-    <div className="p-6 sm:p-10 space-y-6 max-w-7xl mx-auto w-full">
+    <div className="p-4 sm:p-6 lg:p-10 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
@@ -133,7 +137,7 @@ export default function AdminInventoryPage() {
         /* Stock Table */
         <div className="bg-white border border-[#EDE4D6] rounded-2xl shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="adm-table w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#FAF7F0] border-b border-[#EDE4D6] text-stone-600 font-semibold">
                   <th className="p-4">Box Product</th>
@@ -146,26 +150,26 @@ export default function AdminInventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EDE4D6]">
-                {inventories.map((inv: any) => {
+                {stockPaged.slice.map((inv: any) => {
                   const available = inv.quantityOnHand - inv.quantityReserved;
                   const isLow = Number(available) <= Number(inv.lowStockThreshold);
 
                   return (
                     <tr key={inv._id} className="hover:bg-[#FAF7F0] transition-colors">
-                      <td className="p-4">
+                      <td data-label="Box Product" className="adm-primary p-4">
                         <div className="font-semibold text-stone-900">{inv.product?.name || 'Unknown Product'}</div>
                         <div className="text-stone-400 text-[11px]">{inv.product?.category?.name || 'Packaging'}</div>
                       </td>
-                      <td className="p-4 font-mono text-stone-600">{inv.product?.sku || '—'}</td>
-                      <td className="p-4 font-bold text-stone-900">{inv.quantityOnHand} pcs</td>
-                      <td className="p-4 text-stone-500">{inv.quantityReserved} pcs</td>
-                      <td className="p-4">
+                      <td data-label="SKU" className="p-4 font-mono text-stone-600">{inv.product?.sku || '—'}</td>
+                      <td data-label="Stock on Hand" className="p-4 font-bold text-stone-900">{inv.quantityOnHand} pcs</td>
+                      <td data-label="Reserved" className="p-4 text-stone-500">{inv.quantityReserved} pcs</td>
+                      <td data-label="Available" className="p-4">
                         <span className={`font-bold ${isLow ? 'text-amber-600 flex items-center gap-1' : 'text-emerald-700'}`}>
                           {available} pcs {isLow && <AlertTriangle size={12} />}
                         </span>
                       </td>
-                      <td className="p-4 text-stone-500">{inv.lowStockThreshold} pcs</td>
-                      <td className="p-4 text-right space-x-2">
+                      <td data-label="Threshold" className="p-4 text-stone-500">{inv.lowStockThreshold} pcs</td>
+                      <td data-label="Quick Adjust" className="adm-actions p-4 text-right space-x-2">
                         <button
                           onClick={() => openAdjustModal(inv, 'add')}
                           className="px-2.5 py-1 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 rounded text-xs font-semibold inline-flex items-center gap-1"
@@ -184,6 +188,9 @@ export default function AdminInventoryPage() {
                     </tr>
                   );
                 })}
+                {loading && inventories.length === 0 && Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`sk-${i}`}><td colSpan={7} className="p-4"><div className="skeleton h-9 w-full" /></td></tr>
+                ))}
                 {inventories.length === 0 && !loading && (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-stone-400">
@@ -194,6 +201,7 @@ export default function AdminInventoryPage() {
               </tbody>
             </table>
           </div>
+          <Pager page={stockPaged.page} pageSize={10} total={stockPaged.total} onPage={stockPaged.setPage} />
         </div>
       ) : (
         /* Audit Logs Table */
@@ -203,7 +211,7 @@ export default function AdminInventoryPage() {
             <span className="text-xs text-stone-500">{logs.length} logged events</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="adm-table w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#FAF7F0] border-b border-[#EDE4D6] text-stone-600 font-semibold">
                   <th className="p-4">Date & Time</th>
@@ -215,28 +223,28 @@ export default function AdminInventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EDE4D6]">
-                {logs.map((log: any) => (
+                {logsPaged.slice.map((log: any) => (
                   <tr key={log.id} className="hover:bg-[#FAF7F0] transition-colors">
-                    <td className="p-4 text-stone-500 whitespace-nowrap">
+                    <td data-label="Date & Time" className="adm-primary p-4 text-stone-500 whitespace-nowrap">
                       {new Date(log.created_at).toLocaleDateString('en-IN', {
                         day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
                       })}
                     </td>
-                    <td className="p-4 font-semibold text-stone-900">
+                    <td data-label="Product" className="p-4 font-semibold text-stone-900">
                       {log.products?.name || 'Product'}
                     </td>
-                    <td className="p-4 font-bold">
+                    <td data-label="Change" className="p-4 font-bold">
                       <span className={log.change_qty > 0 ? 'text-emerald-700' : 'text-rose-700'}>
                         {log.change_qty > 0 ? `+${log.change_qty}` : log.change_qty} pcs
                       </span>
                     </td>
-                    <td className="p-4 font-mono text-stone-600">
+                    <td data-label="Previous → New" className="p-4 font-mono text-stone-600">
                       {log.previous_stock} → {log.new_stock} pcs
                     </td>
-                    <td className="p-4 text-stone-700 font-medium">
+                    <td data-label="Reason" className="p-4 text-stone-700 font-medium">
                       {log.reason}
                     </td>
-                    <td className="p-4 text-stone-400 capitalize">
+                    <td data-label="Adjusted By" className="p-4 text-stone-400 capitalize">
                       {log.created_by || 'admin'}
                     </td>
                   </tr>
@@ -251,13 +259,14 @@ export default function AdminInventoryPage() {
               </tbody>
             </table>
           </div>
+          <Pager page={logsPaged.page} pageSize={10} total={logsPaged.total} onPage={logsPaged.setPage} />
         </div>
       )}
 
       {/* Adjust Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 border border-[#EDE4D6]">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 adm-overlay">
+          <div className="adm-pop max-h-[92dvh] overflow-y-auto bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4 border border-[#EDE4D6]">
             <div className="flex justify-between items-center pb-2 border-b border-[#EDE4D6]">
               <h3 className="font-display text-lg font-bold text-[#24211F]">
                 {adjustType === 'add' ? 'Add Stock' : 'Deduct Stock'}
