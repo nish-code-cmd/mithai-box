@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { slugify } from '@/lib/api';
 import { deleteStorageObjects } from '@/lib/storage';
 import { CategoryInputSchema } from '@/lib/admin-schemas';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -38,6 +39,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     if (b.imageUrl !== undefined && existing.image_url && existing.image_url !== b.imageUrl) {
       await deleteStorageObjects([existing.image_url]);
     }
+    revalidateStorefront();
     return NextResponse.json({ category });
   } catch (err) {
     console.error('[Admin Category PUT]', err);
@@ -58,11 +60,13 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     const { count } = await admin.from('products').select('id', { count: 'exact', head: true }).eq('category_id', id);
     if ((count ?? 0) > 0) {
       await admin.from('categories').update({ is_active: false }).eq('id', id);
+      revalidateStorefront();
       return NextResponse.json({ success: true, archived: true, message: 'Category has products, so it was archived instead of deleted.' });
     }
     const { error } = await admin.from('categories').delete().eq('id', id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (existing.image_url) await deleteStorageObjects([existing.image_url]);
+    revalidateStorefront();
     return NextResponse.json({ success: true, deleted: true });
   } catch (err) {
     console.error('[Admin Category DELETE]', err);

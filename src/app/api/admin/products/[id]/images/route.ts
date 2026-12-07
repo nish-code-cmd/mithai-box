@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { deleteStorageObjects, uploadPublicImage, validateUpload } from '@/lib/storage';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 export const runtime = 'nodejs';
 
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       await deleteStorageObjects([uploaded.url]); // don't orphan the object
       return NextResponse.json({ error: 'Failed to update product images' }, { status: 500 });
     }
+    revalidateStorefront();
     return NextResponse.json({ success: true, image: { url: uploaded.url }, images }, { status: 201 });
   } catch (err) {
     console.error('[Admin Product Images POST]', err);
@@ -71,6 +73,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     const { error } = await getAdminClient().from('products').update({ images: next, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    revalidateStorefront();
     return NextResponse.json({ success: true, images: next });
   } catch (err) {
     console.error('[Admin Product Images PATCH]', err);
@@ -97,6 +100,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     await deleteStorageObjects([imageUrl]);
+    revalidateStorefront();
     return NextResponse.json({ success: true, images });
   } catch (err) {
     console.error('[Admin Product Images DELETE]', err);

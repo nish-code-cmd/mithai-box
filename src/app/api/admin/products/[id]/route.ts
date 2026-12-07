@@ -10,6 +10,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { AdminProductSchema } from '@/lib/api';
 import { normalizeTiers } from '@/lib/pricing';
 import { deleteStorageObjects } from '@/lib/storage';
+import { friendlyIssue, productConsistencyError } from '@/lib/admin-errors';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -39,9 +41,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const body = await request.json().catch(() => null);
     const parsed = AdminProductSchema.partial().safeParse(body);
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return NextResponse.json({ error: `${issue?.path.join('.') || 'input'}: ${issue?.message}` }, { status: 400 });
+      return NextResponse.json({ error: friendlyIssue(parsed.error.issues[0]) }, { status: 400 });
     }
+    const inconsistent = productConsistencyError(parsed.data);
+    if (inconsistent) return NextResponse.json({ error: inconsistent }, { status: 400 });
     // Only fields that were actually sent (zod defaults would otherwise overwrite stored values).
     const sent = new Set(Object.keys(body as Record<string, unknown>));
     const update: Record<string, unknown> = {};
@@ -52,8 +55,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const { data, error } = await getAdminClient().from('products').update(update).eq('id', id).select().single();
     if (error) {
       if (error.code === '23505') return NextResponse.json({ error: 'Product slug or SKU already exists' }, { status: 409 });
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error('[Admin Product PATCH] db:', error.message);
+      return NextResponse.json({ error: 'Could not save the product. Please try again.' }, { status: 500 });
     }
+    revalidateStorefront();
     return NextResponse.json({ product: data });
   } catch (err) {
     console.error('[Admin Product PATCH]', err);
@@ -74,12 +79,14 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     if ((count ?? 0) > 0) {
       const { error } = await admin.from('products').update({ is_active: false, updated_at: new Date().toISOString() }).eq('id', id);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      revalidateStorefront();
       return NextResponse.json({ success: true, archived: true, message: 'Product has past orders, so it was archived instead of deleted.' });
     }
 
     const { error } = await admin.from('products').delete().eq('id', id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     await deleteStorageObjects(Array.isArray(product.images) ? product.images : []);
+    revalidateStorefront();
     return NextResponse.json({ success: true, deleted: true });
   } catch (err) {
     console.error('[Admin Product DELETE]', err);

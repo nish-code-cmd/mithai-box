@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Pager from '@/components/admin/Pager';
 import { usePaged } from '@/hooks/usePaged';
-import { Plus, Edit2, Trash2, Eye, EyeOff, X } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, Edit2, Trash2, Eye, EyeOff, X, Store } from 'lucide-react';
 import ImageUploader from '@/components/admin/ImageUploader';
 
 type Category = { id: string; name: string; slug: string; description: string | null; image_url: string | null; sort_order: number; is_active: boolean; product_count: number };
@@ -52,6 +53,7 @@ export default function AdminCategoriesPage() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Failed to save category');
       setOpen(false);
+      setNotice(editing ? `“${form.name}” updated. The store shows the change now.` : `“${form.name}” added. It ${form.is_active ? 'is now visible on the store' : 'is hidden until you make it visible'}. Add products to it from Products.`);
       await load();
     } catch (err) {
       setError((err as Error).message);
@@ -102,13 +104,14 @@ export default function AdminCategoriesPage() {
                     {c.description && <div className="mt-0.5 line-clamp-1 max-w-[260px] text-stone-400">{c.description}</div>}
                   </td>
                   <td data-label="Slug" className="p-4"><code className="rounded bg-stone-100 px-2 py-1 font-mono text-[11px] text-stone-600">{c.slug}</code></td>
-                  <td data-label="Products" className="p-4"><span className="font-bold text-stone-700">{c.product_count}</span></td>
+                  <td data-label="Products" className="p-4"><Link href={`/admin/products?category=${c.id}`} className="font-bold text-stone-700 underline-offset-2 hover:text-[#681C2D] hover:underline" title="See products in this category">{c.product_count}</Link></td>
                   <td data-label="Status" className="p-4">
                     {c.is_active ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"><Eye size={10} /> Active</span>
                       : <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-500"><EyeOff size={10} /> Hidden</span>}
                   </td>
                   <td data-label="Actions" className="adm-actions p-4 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      {c.is_active && <Link href={`/categories/${c.slug}`} target="_blank" aria-label={`View ${c.name} on store`} title="View on store" className="rounded-lg p-1.5 text-stone-600 hover:bg-[#EDE4D6]"><Store size={14} /></Link>}
                       <button onClick={() => openEdit(c)} aria-label={`Edit ${c.name}`} className="rounded-lg p-1.5 text-stone-600 hover:bg-[#EDE4D6]"><Edit2 size={14} /></button>
                       <button onClick={() => remove(c)} aria-label={`Delete ${c.name}`} className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
                     </div>

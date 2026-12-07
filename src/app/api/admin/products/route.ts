@@ -8,6 +8,8 @@ import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { AdminProductSchema, parsePaging, safeSearch } from '@/lib/api';
 import { normalizeTiers } from '@/lib/pricing';
+import { friendlyIssue, productConsistencyError } from '@/lib/admin-errors';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 export async function GET(request: NextRequest) {
   const g = await guardAdmin(request);
@@ -56,17 +58,20 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     const parsed = AdminProductSchema.safeParse(body);
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return NextResponse.json({ error: `${issue?.path.join('.') || 'input'}: ${issue?.message}` }, { status: 400 });
+      return NextResponse.json({ error: friendlyIssue(parsed.error.issues[0]) }, { status: 400 });
     }
     const input = parsed.data;
+    const inconsistent = productConsistencyError(input);
+    if (inconsistent) return NextResponse.json({ error: inconsistent }, { status: 400 });
     const row = { ...input, bulk_pricing_tiers: normalizeTiers(input.bulk_pricing_tiers) };
 
     const { data, error } = await getAdminClient().from('products').insert(row).select().single();
     if (error) {
       if (error.code === '23505') return NextResponse.json({ error: 'Product slug or SKU already exists' }, { status: 409 });
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error('[Admin Products POST] db:', error.message);
+      return NextResponse.json({ error: 'Could not save the product. Please try again.' }, { status: 500 });
     }
+    revalidateStorefront();
     return NextResponse.json({ product: data }, { status: 201 });
   } catch (err) {
     console.error('[Admin Products POST]', err);

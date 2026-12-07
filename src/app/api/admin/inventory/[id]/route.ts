@@ -1,3 +1,4 @@
+import { revalidateStorefront } from '@/lib/revalidate';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { guardAdmin } from '@/lib/auth/admin-guard';
@@ -36,6 +37,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       p_actor: g.admin.email,
     });
     if (error) return fail(error.message, 400);
+    revalidateStorefront();
     return ok({ id, stock: newStock, previous: product.stock });
   } catch (err) {
     console.error('[Admin Inventory PUT]', err);

@@ -3,6 +3,7 @@ import { guardAdmin } from '@/lib/auth/admin-guard';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { slugify } from '@/lib/api';
 import { CategoryInputSchema } from '@/lib/admin-schemas';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 
 export async function GET(request: NextRequest) {
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
       if (error.code === '23505') return NextResponse.json({ error: 'A category with that slug already exists' }, { status: 409 });
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+    revalidateStorefront();
     return NextResponse.json({ category }, { status: 201 });
   } catch (err) {
     console.error('[Admin Categories POST]', err);
